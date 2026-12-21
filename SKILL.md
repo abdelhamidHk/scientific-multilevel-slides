@@ -1,129 +1,147 @@
 ---
 name: scientific-multilevel-slides
 description: >-
-  Create publication-grade, interactive multi-level scientific Beamer
-  presentations on any research topic with direct click-on-problem drill-down
-  (Overview -> Level 1 -> Level 2), progressive spotlight overlays, modular
-  per-deck PDFs, and a 1-link GitHub Pages / offline single-file HTML SVG
-  viewer. Use when the user asks to build, scaffold, redesign, or publish a
-  multi-level scientific, conference, seminar, or thesis presentation.
+  Builds multi-level scientific Beamer talks: a concise main deck whose equations,
+  solver blocks and figure regions are clickable and open deeper companion decks
+  (level 1, level 2), with standalone PDFs, a single bundle PDF, and an offline or
+  GitHub Pages web viewer, all link-checked and charter-linted. Use when the user
+  wants to plan, build, extend, fix or publish a conference, seminar, thesis-defence
+  or group-meeting presentation with drill-down detail, or works in a project that
+  has a decks.json (also "soutenance", "présentation", "diapos", "Beamer"). Not for
+  PowerPoint, reveal.js or a single flat deck without drill-down.
+argument-hint: "[project-dir] [topic or source file]"
+allowed-tools: Bash(make *)
 ---
 
-# Scientific Multi-Level Presentations
+# Scientific multi-level presentations
 
-Build modular, publication-grade Beamer presentation suites where a clean main
-conference deck links directly from equations, solver blocks, or figures into
-standalone deeper companion decks (Levels 1, 2, ...), verified with zero broken
-links and published as both standalone PDFs and an interactive browser viewer.
+A main talk (level 0) that stands alone, plus companion decks that each answer one
+question the audience may ask. Clicking the block a question is about opens its
+companion; `↩` or Esc returns. Everything is generated from `decks.json`.
 
-## Core Design Standard (Mandatory)
+**Skill folder.** Scripts and references below are relative to this skill's folder:
+`${CLAUDE_SKILL_DIR}` in Claude Code, otherwise the folder containing this SKILL.md.
+Inside a scaffolded project, use the project's own `make` targets; the skill's scripts
+are copied into it.
 
-Read [references/charter_rules.md](./references/charter_rules.md) before authoring
-slides. Every slide across all levels must obey **Format B (*Single White Bar*)**
-and the **6 fixed rules**:
+## 0. Which situation?
 
-1. **Radical conciseness** ($\le 30\text{--}40$ words/slide, large *serif* equations, short 2–5 word labels, zero prose walls or grey bullet cards).
-2. **Progressive spotlight** (1 fixed equation/figure anchor across 2–3 overlays; inactive context dimmed to `opacity=0.22`; 1 active focus highlighted in red).
-3. **Direct visual coupling flows** (grouped equations $\to$ curved arrows $\to$ solver blocks $\to$ state loop with updated variables in red + block matrix).
-4. **Strict color restraint** (90% black & neutral gray + single focus red `#C81818`; Blue/Orange pair allowed **only** on a two-solver coupling architecture diagram).
-5. **Minimal unified notation & ISO 80000-2 typography** (one symbol per physical quantity; **scalars always italic and never bold**; **vectors always upright bold `\mathbf{...}` and never italic**).
-6. **100% scientific English & literature terminology** (zero source-code identifiers, internal flags, or jargon anywhere on slides).
+| Situation | Do |
+|---|---|
+| The working directory (or the path given) has a `decks.json` | **Resume**: read its `AGENTS.md` and `tracking/*.md`, then go to step 4 |
+| The user wants a new talk | Steps 1 → 7 |
+| A project built with an older version of this skill | `python3 ${CLAUDE_SKILL_DIR}/scripts/init_presentation.py --out DIR --upgrade` (refreshes theme, scripts, Makefile; never touches slides, `decks.json`, `tracking/`) |
+| Only a question about the format or the rules | Answer from `references/`; no scaffold |
 
-**Navigation UX**: Never print `Level 0` / `Level 1` labels or text buttons on
-slides. Make each problem/solver/equation block directly clickable via
-`\linkBox{deck}{label}{node}` + a tiny `1.5 mm` neutral gray `↗` corner chevron
-(`\cornerJump{node}`). Companion decks return via a discreet `↩` icon beside the
-slide number (`\returnLink{parentDeck}{parentLabel}`), plus `Esc` / `Backspace` /
-floating `← Back` in the web viewer.
+## 1. Brief
 
-## Workflow
+Ask what is missing; do not invent it. Audience, talk length, the one claim to leave
+with, source material (paper `.tex`, thesis chapter, figures, data), the questions
+this audience will ask, language, logos, deadline. The table in
+[references/storyboard_method.md](references/storyboard_method.md) § 1 lists why each
+matters.
 
-### 1. Gather Scope & Configure `decks.json`
-Confirm with the user (or infer from workspace):
-- Presentation title, subtitle, author, date.
-- Optional institutional logos (`left_banner`, `left_title`, `right` PNGs — works cleanly with 0, 1, 2, or more logos).
-- Multi-level deck hierarchy (`00_overview`, `01_<topic>`, `01_<topic>/02_<subtopic>`).
+## 2. Storyboard (gate: the user agrees before any TikZ)
 
-### 2. Scaffold a New Presentation Project
-Run the portable initializer from this skill's `scripts/` folder:
+Follow [references/storyboard_method.md](references/storyboard_method.md):
+- level 0: one line per logical slide = a one-sentence claim + its fixed anchor
+  (equation or figure) + overlay steps;
+- companions: one per anticipated question, attached to the block that question is
+  about; level 1 answers, level 2 justifies; 2–5 frames each;
+- then write the matching `decks.json` (example: [examples/sample_decks.json](examples/sample_decks.json)).
 
-```bash
-python3 <skill_dir>/scripts/init_presentation.py --out <target_dir>
-```
+Show the storyboard to the user and wait for agreement. From source material, take
+equations verbatim and map their symbols onto one notation (charter Rule 5).
 
-Or pass a custom manifest:
+## 3. Scaffold
 
 ```bash
-python3 <skill_dir>/scripts/init_presentation.py --out <target_dir> --config path/to/decks.json
+python3 ${CLAUDE_SKILL_DIR}/scripts/init_presentation.py --out DIR \
+  --config decks.json --title "..." --author "..." [--logos LOGO_DIR]
+cd DIR && make doctor && make all
 ```
 
-This creates `decks.json`, `CHARTER.md`, `common/style_scientific.sty`,
-`common/decks_registry.tex`, `Makefile`, `decks.mk`, `main.tex`, all standalone
-deck folders, `tracking/` (`00_RESUME.md`, `01_scoping.md`, `02_progress.md`,
-`03_decisions.md`), and `scripts/` (`sync_decks.py`, `check_links.py`,
-`build_web.py`, `update_gh_pages.sh`).
+- Without `--config` it creates a demo talk (4 decks, starter slides) — useful to show
+  the format, not as a base for a real talk.
+- It refuses a non-empty `DIR`. It writes `AGENTS.md` + `CLAUDE.md` (loaded
+  automatically by agents in later sessions), `tracking/` (resume, scoping, progress,
+  decisions, storyboard), `CHARTER.md`, the theme, scripts and Makefile.
+- Put the agreed storyboard into `tracking/04_storyboard.md` and the notation into
+  `tracking/01_scoping.md` § 2.
+- `make doctor` picks a pdflatex that really works (a broken conda pdflatex first
+  on PATH is common) and writes `.toolchain.mk`.
 
-### 3. Add or Rename Decks
-Edit `decks.json` and regenerate the LaTeX registry and Makefile rules:
+## 4. Author, one slide at a time
+
+- Slides go in `<deck dir>/content.tex` only. Wrappers and `main.tex` are generated:
+  after any change to `decks.json`, run `make sync` (validates the manifest, updates
+  titles, reports orphan folders).
+- Start each slide from a pattern in
+  [references/patterns_cookbook.md](references/patterns_cookbook.md): spotlight
+  overlays (§ 1), hotspots (§ 2), return icon (§ 3), two-solver diagram (§ 4), figure
+  with a clickable region (§ 5), matplotlib style (§ 6).
+- Hotspot: `\cornerJump{NODE}` + `\linkBox{deckId}{entry_label}{NODE}` right before
+  `\end{tikzpicture}`. Companion frames carry `{\returnLink{parentDeck}{parentLabel}}`
+  as second brace group.
+- Figures live in `<deck dir>/fig/` with paths relative to the deck folder.
+
+## 5. Verify (gate before showing anything to the user)
 
 ```bash
-python3 scripts/sync_decks.py
+make check            # links + deck tree + charter lint; errors fail
+make png DECK=<id>    # png/<id>/p-NN.png and png/<id>/_sheet.png
 ```
 
-### 4. Author Slides Using Proven Patterns
-Consult [references/patterns_cookbook.md](./references/patterns_cookbook.md) for
-copy-paste Beamer/TikZ templates covering progressive spotlight overlays,
-unscaled `\linkBox` hotspots, two-solver coupling diagrams, and geometric anchors.
-Iterate **slide by slide** with the user.
+1. `make check` passes. Each warning is fixed, or justified to the user.
+2. Look at `png/<id>/_sheet.png` (the whole deck in one image), then open the pages
+   that look wrong at full size. Look for overlaps, wrapped lines, text over figures,
+   empty halves, a spotlight that does not read, and notation drift. `make check`
+   cannot see these.
+3. Only then show the slide (the PNG path) and ask for feedback.
 
-### 5. Build, Verify, and Visually Inspect (Mandatory Gate)
-Run the full pipeline inside `<target_dir>`:
+## 6. Track (every batch of slides)
 
-```bash
-make all
-```
+Update `tracking/02_progress.md` (slide status) and `tracking/03_decisions.md` (choices
+made, patterns the user rejected, with the reason). A later session starts from these
+files; anything not written there is lost after `/clear`.
 
-`make all` compiles every standalone deck PDF + `main.pdf`, runs
-`scripts/check_links.py` (verifying 100% of cross-PDF `/GoToR` and internal
-`/GoTo` named destinations via `mutool`), and runs `scripts/build_web.py` to
-generate:
-- `web/index.html` + `web/slides/<deck>/pXX.svg` (for web / GitHub Pages hosting)
-- `web/presentations.html` (single-file offline interactive SVG viewer)
+## 7. Deliver and publish
 
-Before presenting slides to the user, verify ALL four checks:
-1. **Zero LaTeX `Overfull`/`Underfull` or error warnings** on newly edited decks.
-2. **100% link verification pass** from `scripts/check_links.py`.
-3. **Visual inspection**: render modified PDFs to PNG (`pdftoppm -png -r 140`) and inspect rendered images to catch line wraps, overlaps, or bold scalars.
-4. **Charter audit**: verify color restraint, ISO scalar/vector typography, and zero code jargon.
+| Need | File |
+|---|---|
+| Present live with clicks, any machine | `web/presentations.html` (one offline file) or `web/index.html` |
+| Any PDF viewer, Overleaf, pdfpc, email | `pdf/main.pdf` (bundle: every deck, internal links) |
+| Separate PDFs per level | `pdf/<dir>/<file>.pdf` — cross-file links need a desktop viewer that follows them (Okular, Evince, Acrobat); test before the talk |
+| One public link | `make pages`, then `git push origin main gh-pages`; enable Pages on the `gh-pages` branch once |
 
-### 6. Maintain Session Continuity (`tracking/`)
-Every scaffolded project includes a `tracking/` folder so long-running slide
-iterations survive `/clear` or fresh conversations with zero lost context:
-- `tracking/00_RESUME.md` — 1-line resume prompt, key paths, and build commands.
-- `tracking/01_scoping.md` — locked charter rules, unified ISO 80000-2 notation table, and deck map.
-- `tracking/02_progress.md` — deck-by-deck and slide-by-slide status tracker.
-- `tracking/03_decisions.md` — chronological decision log, rejected patterns, and LaTeX/TikZ guardrails.
+Pushing publishes: ask the user before `git push`.
 
-At the start of a resumed session, read `tracking/*.md` first. After completing
-any slide batch or design decision, update `tracking/02_progress.md` and
-`tracking/03_decisions.md` before committing.
+## The six rules (full text and how each is checked: [references/charter_rules.md](references/charter_rules.md))
 
-### 7. Publish to GitHub Pages (Optional)
-To publish a 1-link browser version on GitHub Pages (`gh-pages` orphan branch):
+1. ≤ 40 words per slide; equations and diagrams carry it; no prose cards.
+2. Progressive spotlight: one fixed anchor, one red focus per overlay, the rest at opacity 0.22.
+3. Couplings shown as flows: equations → solver blocks → state loop, updated variables in red.
+4. ≈90 % black and grey + `FocusRed`; `Steel`/`Ochre` only on a two-solver diagram.
+5. One symbol per quantity; scalars italic, vectors and matrices upright bold (house convention, recorded per project).
+6. One language (English by default), literature terms, no code identifiers.
 
-```bash
-make pages
-git push origin main gh-pages
-```
+No "Level N" text or navigation buttons on slides: the block itself is the button.
 
-Enable **Settings → Pages → Deploy from a branch → `gh-pages` / `(root)`** once on GitHub.
+## Commands (inside a project)
 
-## Bundled Resources
-- Charter & formatting spec: [references/charter_rules.md](./references/charter_rules.md)
-- Beamer/TikZ slide patterns: [references/patterns_cookbook.md](./references/patterns_cookbook.md)
-- Generic Beamer theme: [resources/style_scientific.sty](./resources/style_scientific.sty)
-- Project scaffolder: [scripts/init_presentation.py](./scripts/init_presentation.py)
-- Manifest sync helper: [scripts/sync_decks.py](./scripts/sync_decks.py)
-- PDF link verifier: [scripts/check_links.py](./scripts/check_links.py)
-- Web SVG viewer builder: [scripts/build_web.py](./scripts/build_web.py)
-- GitHub Pages updater: [scripts/update_gh_pages.sh](./scripts/update_gh_pages.sh)
+| Command | Does |
+|---|---|
+| `make doctor` | Check tools, choose pdflatex |
+| `make sync` | Regenerate registry, `decks.mk`, wrappers, `main.tex` from `decks.json` |
+| `make all` | Standalone PDFs + bundle + `make check` + web viewer |
+| `make check` | Links, deck tree (each companion reachable and returning), charter lint |
+| `make png DECK=id` | PNGs + contact sheet for visual review |
+| `make bundle` / `make web` / `make pages` | Single PDF / viewer / gh-pages branch |
+
+## Traps
+
+- `\alt<>` inside TikZ options → per-overlay `\def` macros (cookbook § 1).
+- `\linkBox` inside a `scale=` scope → misplaced hotspot; call it at the end of the picture.
+- Frame labels must be unique across all decks (the bundle holds them all).
+- `anchor=north west` goes **after** `below=... of X.south west`.
+- Never edit a generated wrapper or `main.tex`; edit `content.tex` or `decks.json` and `make sync`.

@@ -2,9 +2,11 @@
 """Scaffold a complete, ready-to-compile multi-level scientific presentation repository.
 
 Usage:
-  python3 init_presentation.py --out <target_dir> [--config custom_decks.json] [--logos dir_with_pngs]
+  python3 init_presentation.py --out <new_dir> [--config decks.json] [--logos dir] [--title T] [--author A]
+  python3 init_presentation.py --out <existing_project> --upgrade   # refresh tooling, keep slides
 """
 import argparse
+import datetime
 import json
 import os
 import shutil
@@ -71,71 +73,8 @@ DEFAULT_MANIFEST = {
     ],
 }
 
-MAKEFILE_TEMPLATE = r"""# ============================================================================
-# Makefile — Modular Multi-Level Scientific Presentation Build Pipeline
-#   make sync        : regenerate common/decks_registry.tex & decks.mk from decks.json
-#   make all         : compile all standalone PDFs + main.pdf + verify links + build web/
-#   make check-links : verify 100% of GoToR & GoTo PDF destinations via mutool
-#   make web         : generate interactive SVG viewer (web/index.html + presentations.html)
-#   make pages       : build all + update local orphan gh-pages branch
-#   make clean       : remove build/, pdf/, and web/
-# ============================================================================
-PDFLATEX := $(shell command -v pdflatex || echo /usr/bin/pdflatex)
-PYTHON   := $(shell command -v python3  || echo /usr/bin/python3)
-BUILD    := build
-PDF_DIR  := pdf
-WEB_DIR  := web
-
-include decks.mk
-
-STANDALONE_PDFS := $(addprefix $(PDF_DIR)/,$(addsuffix .pdf,$(DECKS)))
-
-.PHONY: sync all standalone overleaf check-links web pages clean
-
-sync:
-	@$(PYTHON) scripts/sync_decks.py .
-
-all: standalone overleaf check-links web
-
-standalone: $(STANDALONE_PDFS)
-
-overleaf: $(PDF_DIR)/main.pdf
-
-$(PDF_DIR)/main.pdf: main.tex common/style_scientific.sty common/decks_registry.tex $(MAIN_DECK_CONTENT)
-	@mkdir -p $(BUILD)/main $(PDF_DIR)
-	@$(PDFLATEX) -interaction=nonstopmode -output-directory=$(BUILD)/main main.tex > /dev/null
-	@$(PDFLATEX) -interaction=nonstopmode -output-directory=$(BUILD)/main main.tex > $(BUILD)/main/pass2.out
-	@cp $(BUILD)/main/main.pdf $@
-	@echo "[OK] $@"
-	@grep -E "Overfull|Underfull|Warning.*Reference|!" $(BUILD)/main/pass2.out || true
-
-define BUILD_DECK
-$(PDF_DIR)/$(1).pdf: $(1).tex $(dir $(1))content.tex common/style_scientific.sty common/decks_registry.tex
-	@mkdir -p $(BUILD)/$(dir $(1)) $(PDF_DIR)/$(dir $(1))
-	@cd $(dir $(1)) && $(PDFLATEX) -interaction=nonstopmode -output-directory=$(CURDIR)/$(BUILD)/$(dir $(1)) $(notdir $(1)).tex > /dev/null
-	@cd $(dir $(1)) && $(PDFLATEX) -interaction=nonstopmode -output-directory=$(CURDIR)/$(BUILD)/$(dir $(1)) $(notdir $(1)).tex > $(CURDIR)/$(BUILD)/$(dir $(1))pass2.out
-	@cp $(BUILD)/$(1).pdf $$@
-	@echo "[OK] $$@"
-	@grep -E "Overfull|Underfull|Warning.*Reference|!" $(CURDIR)/$(BUILD)/$(dir $(1))pass2.out || true
-endef
-
-$(foreach d,$(DECKS),$(eval $(call BUILD_DECK,$(d))))
-
-check-links: standalone overleaf
-	@$(PYTHON) scripts/check_links.py $(PDF_DIR)
-
-web: standalone
-	@$(PYTHON) scripts/build_web.py decks.json $(PDF_DIR) $(WEB_DIR) $(WEB_DIR)/presentations.html
-
-pages: all
-	@bash scripts/update_gh_pages.sh
-
-clean:
-	rm -rf $(BUILD) $(PDF_DIR) $(WEB_DIR)
-"""
-
 STARTER_OVERVIEW_CONTENT = r"""% ============================================================================
-% 00_overview/content.tex — Level 0 Starter (Format B + 6 Rules)
+% 00_overview/content.tex — Level 0 Starter (Single White Bar + 6 Rules)
 % ============================================================================
 
 % --- SLIDE 1 : TITLE ---
@@ -170,9 +109,9 @@ STARTER_OVERVIEW_CONTENT = r"""% ===============================================
       \begin{scope}[opacity=\opVol]
         \node[
           anchor=north west, draw=black!28, line width=0.6pt, fill=white,
-          inner xsep=8pt, inner ysep=6pt, text width=9.40cm, align=left
-        ] (EQ1) at (0.0, 3.45) {%
-          \small
+          inner xsep=8pt, inner ysep=9pt, text width=9.40cm, align=left
+        ] (EQ1) at (0.0, 2.55) {%
+          \normalsize
           \begin{minipage}{7.85cm}
             $\partial_t(\rho \phi) + \nabla\!\cdot\!\big(\rho\mathbf{u}\phi + \mathbf{j}\big) = \dot{\omega}$
           \end{minipage}\hfill
@@ -180,10 +119,10 @@ STARTER_OVERVIEW_CONTENT = r"""% ===============================================
         };
         \node[
           draw=black!28, line width=0.6pt, fill=white,
-          inner xsep=8pt, inner ysep=6pt, text width=9.40cm, align=left,
-          below=0.22cm of EQ1.south west, anchor=north west
+          inner xsep=8pt, inner ysep=9pt, text width=9.40cm, align=left,
+          below=0.30cm of EQ1.south west, anchor=north west
         ] (EQ2) {%
-          \small
+          \normalsize
           \begin{minipage}{7.85cm}
             $\partial_t(\varepsilon\rho \phi_2) + \nabla\!\cdot\!\big(\rho\mathbf{u}\phi_2 + \mathbf{j}_2\big) = \dot{\omega}_2$
           \end{minipage}\hfill
@@ -194,10 +133,10 @@ STARTER_OVERVIEW_CONTENT = r"""% ===============================================
       \begin{scope}[opacity=\opSig]
         \node[
           draw=\colSig, line width=\lwSig, fill=white,
-          inner xsep=8pt, inner ysep=6pt, text width=9.40cm, align=left,
-          below=0.22cm of EQ2.south west, anchor=north west
+          inner xsep=8pt, inner ysep=9pt, text width=9.40cm, align=left,
+          below=0.30cm of EQ2.south west, anchor=north west
         ] (EQS) {%
-          \small
+          \normalsize
           \begin{minipage}{7.85cm}
             $\phi|_\Sigma = \phi_2|_\Sigma = \phi_\Sigma,\qquad (\mathbf{F}_1 - \mathbf{F}_2)\!\cdot\!\mathbf{n} = \dot{\omega}_\Sigma$
           \end{minipage}\hfill
@@ -207,7 +146,7 @@ STARTER_OVERVIEW_CONTENT = r"""% ===============================================
     \end{scope}
 
     % Right schematic: interface pillbox
-    \begin{scope}[shift={($(current page.west)+(10.75cm, -0.25cm)$)}]
+    \begin{scope}[shift={($(current page.west)+(10.75cm, -1.85cm)$)}]
       \fill[black!8] (0.0, 1.15) rectangle (2.30, 3.35);
       \fill[white]   (2.30, 1.15) rectangle (4.60, 3.35);
       \draw[black!22, line width=0.45pt] (0.0, 1.15) rectangle (4.60, 3.35);
@@ -220,7 +159,7 @@ STARTER_OVERVIEW_CONTENT = r"""% ===============================================
       \draw[-{Stealth[length=5pt]}, black!88, line width=1.15pt]
         (2.84, 2.18) -- (4.26, 2.18) node[midway, above=2pt, font=\scriptsize, color=black!90] {$\mathbf{F}_1\!\cdot\!\mathbf{n}$};
       \fill[FocusRed] (2.30, 2.18) circle (2.3pt);
-      \node[font=\scriptsize, color=FocusRed, fill=white, fill opacity=0.92, text opacity=1, inner sep=1pt] at (2.30, 1.70) {$\dot{\omega}_\Sigma$};
+      \node[font=\scriptsize, color=FocusRed, fill=white, fill opacity=0.92, text opacity=1, inner sep=1pt] at (2.30, 1.31) {$\dot{\omega}_\Sigma$};
       \node[font=\scriptsize, color=black!85, anchor=north west] at (0.08, 3.30) {$\Omega_2$};
       \node[font=\scriptsize, color=black!85, anchor=north east] at (4.52, 3.30) {$\Omega_1$};
       \node[font=\scriptsize, color=FocusRed, anchor=south] at (2.30, 3.35) {$\Sigma$};
@@ -328,102 +267,139 @@ STARTER_COUPLING_CONTENT = r"""% ===============================================
 """
 
 
+SCRIPTS = ("sync_decks.py", "compile.py", "doctor.py", "check_links.py", "lint_deck.py",
+           "render_png.py", "build_web.py", "update_gh_pages.sh")
+
+AGENTS_MD = """# {title} — multi-level Beamer presentation
+
+Built with the `scientific-multilevel-slides` skill. Load that skill before editing slides.
+
+## Start of every session
+1. Read `tracking/00_RESUME.md`, then `tracking/04_storyboard.md`, `tracking/02_progress.md`
+   and `tracking/03_decisions.md`. `CHARTER.md` holds the visual rules.
+2. Never re-introduce a pattern listed under "Rejected" in `tracking/03_decisions.md`.
+
+## Layout
+- `decks.json` is the only place decks are declared; after editing it run `make sync`.
+- Slides live in `<deck dir>/content.tex`. Every other `.tex` (wrappers, `main.tex`) is generated.
+
+## Commands
+- `make doctor` (first time, or when pdflatex fails), `make all`, `make check`,
+  `make png DECK=<id>` then open `png/<id>/_sheet.png` before showing slides to the user.
+
+## Done means
+`make check` passes, the edited slides were looked at as PNG, `tracking/02_progress.md` updated.
+"""
+
+
+def copy_tooling(skill_root, out):
+    """Theme, scripts, Makefile and charter: owned by the skill, refreshed by --upgrade."""
+    os.makedirs(os.path.join(out, "common"), exist_ok=True)
+    shutil.copy2(os.path.join(skill_root, "resources", "style_scientific.sty"),
+                 os.path.join(out, "common", "style_scientific.sty"))
+    shutil.copy2(os.path.join(skill_root, "resources", "Makefile"), os.path.join(out, "Makefile"))
+    shutil.copy2(os.path.join(skill_root, "references", "charter_rules.md"), os.path.join(out, "CHARTER.md"))
+    scripts_dst = os.path.join(out, "scripts")
+    os.makedirs(scripts_dst, exist_ok=True)
+    for sc in SCRIPTS:
+        dst = os.path.join(scripts_dst, sc)
+        shutil.copy2(os.path.join(skill_root, "scripts", sc), dst)
+        st = os.stat(dst)
+        os.chmod(dst, st.st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    gi = os.path.join(out, ".gitignore")
+    wanted = ["build/", "pdf/", "web/", "png/", ".toolchain.mk", "*.aux", "*.log", "*.nav", "*.out", "*.snm", "*.toc"]
+    have = open(gi).read().split() if os.path.exists(gi) else []
+    with open(gi, "a", encoding="utf-8") as f:
+        for w in wanted:
+            if w not in have:
+                f.write(w + "\n")
+
+
+def write_if_absent(path, text):
+    if os.path.exists(path):
+        return False
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+    return True
+
+
 def main():
     parser = argparse.ArgumentParser(description="Scaffold a multi-level scientific Beamer presentation.")
-    parser.add_argument("--out", required=True, help="Target directory to create.")
-    parser.add_argument("--config", help="Optional path to custom decks.json manifest.")
-    parser.add_argument("--logos", help="Optional directory of logo PNGs to copy into <out>/common/logos/.")
+    parser.add_argument("--out", required=True, help="Target directory (must be empty or absent, unless --upgrade).")
+    parser.add_argument("--config", help="Path to a decks.json manifest to start from.")
+    parser.add_argument("--logos", help="Directory of logo PNGs to copy into <out>/common/logos/.")
+    parser.add_argument("--title", help="Talk title (overrides the manifest).")
+    parser.add_argument("--subtitle", help="Talk subtitle (overrides the manifest).")
+    parser.add_argument("--author", help="Author line (overrides the manifest).")
+    parser.add_argument("--date", help="Date line (default: current month and year).")
+    parser.add_argument("--upgrade", action="store_true",
+                        help="Existing project: refresh theme, scripts, Makefile, CHARTER.md, then sync. "
+                             "Never touches decks.json, content.tex or tracking/.")
     args = parser.parse_args()
 
     skill_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
     out = os.path.abspath(args.out)
+
+    if args.upgrade:
+        if not os.path.isfile(os.path.join(out, "decks.json")):
+            sys.exit(f"[FAIL] {out} has no decks.json: nothing to upgrade.")
+        copy_tooling(skill_root, out)
+        write_if_absent(os.path.join(out, "AGENTS.md"), AGENTS_MD.format(title=json.load(open(os.path.join(out, "decks.json")))["title"]))
+        write_if_absent(os.path.join(out, "CLAUDE.md"), "@AGENTS.md\n")
+        subprocess.run([sys.executable, os.path.join(out, "scripts", "sync_decks.py"), out], check=True)
+        print(f"[DONE] Upgraded tooling in {out} (slides, decks.json and tracking/ untouched).")
+        return
+
+    if os.path.isdir(out) and os.listdir(out):
+        sys.exit(f"[FAIL] {out} is not empty. Scaffold into a new directory, or use --upgrade on an existing project.")
     os.makedirs(out, exist_ok=True)
 
     if args.config:
         with open(args.config, "r", encoding="utf-8") as f:
             manifest = json.load(f)
     else:
-        manifest = DEFAULT_MANIFEST
+        manifest = json.loads(json.dumps(DEFAULT_MANIFEST))
+    manifest["date"] = (args.date or (manifest.get("date") if args.config else None)
+                        or datetime.date.today().strftime("%B %Y"))
+    for key in ("title", "subtitle", "author"):
+        if getattr(args, key):
+            manifest[key] = getattr(args, key)
+            if key in ("title", "subtitle"):
+                manifest["decks"][0].pop(key + "_tex", None)
+
+    if args.logos and os.path.isdir(args.logos):
+        dst_logos = os.path.join(out, "common", "logos")
+        os.makedirs(dst_logos, exist_ok=True)
+        copied = []
+        for fn in sorted(os.listdir(args.logos)):
+            if fn.lower().endswith((".png", ".jpg", ".jpeg", ".pdf")):
+                shutil.copy2(os.path.join(args.logos, fn), os.path.join(dst_logos, fn))
+                copied.append(f"common/logos/{fn}")
+        if copied and not any(manifest.get("logos", {}).values()):
+            manifest["logos"] = {"left_banner": copied[:-1] or copied, "left_title": copied[:-1] or copied,
+                                 "right": copied[-1] if len(copied) > 1 else ""}
+            print(f"       logos: {', '.join(copied)} (last one on the right; adjust in decks.json)")
 
     with open(os.path.join(out, "decks.json"), "w", encoding="utf-8") as f:
         json.dump(manifest, f, indent=2, ensure_ascii=False)
         f.write("\n")
 
-    # Copy theme & scripts
-    os.makedirs(os.path.join(out, "common"), exist_ok=True)
-    shutil.copy2(
-        os.path.join(skill_root, "resources", "style_scientific.sty"),
-        os.path.join(out, "common", "style_scientific.sty"),
-    )
+    copy_tooling(skill_root, out)
+    write_if_absent(os.path.join(out, "AGENTS.md"), AGENTS_MD.format(title=manifest.get("title", "Presentation")))
+    write_if_absent(os.path.join(out, "CLAUDE.md"), "@AGENTS.md\n")
 
-    if args.logos and os.path.isdir(args.logos):
-        dst_logos = os.path.join(out, "common", "logos")
-        os.makedirs(dst_logos, exist_ok=True)
-        for fn in os.listdir(args.logos):
-            if fn.lower().endswith((".png", ".jpg", ".jpeg", ".pdf")):
-                shutil.copy2(os.path.join(args.logos, fn), os.path.join(dst_logos, fn))
-
-    scripts_dst = os.path.join(out, "scripts")
-    os.makedirs(scripts_dst, exist_ok=True)
-    for sc in ("sync_decks.py", "check_links.py", "build_web.py", "update_gh_pages.sh"):
-        dst = os.path.join(scripts_dst, sc)
-        shutil.copy2(os.path.join(skill_root, "scripts", sc), dst)
-        st = os.stat(dst)
-        os.chmod(dst, st.st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-
-    # Copy charter reference for collaborators
-    shutil.copy2(
-        os.path.join(skill_root, "references", "charter_rules.md"),
-        os.path.join(out, "CHARTER.md"),
-    )
-
-    # Write Makefile & lightweight main.tex
-    with open(os.path.join(out, "Makefile"), "w", encoding="utf-8") as f:
-        f.write(MAKEFILE_TEMPLATE)
-
-    main_deck = manifest["decks"][0]
-    main_title = main_deck.get("title_tex") or manifest.get("title", "Scientific Presentation")
-    main_sub = main_deck.get("subtitle_tex") or manifest.get("subtitle", "")
-    main_tex = "\n".join([
-        r"\documentclass[aspectratio=169, 10pt]{beamer}",
-        r"\usepackage{common/style_scientific}",
-        f"\\setStandaloneDeck{{{main_deck['id']}}}{{.}}",
-        "",
-        f"\\title{{{main_title}}}",
-        f"\\subtitle{{{main_sub}}}",
-        f"\\author{{{manifest.get('author', 'Author Name')}}}",
-        f"\\date{{{manifest.get('date', '')}}}",
-        "",
-        r"\begin{document}",
-        f"\\input{{{main_deck['dir']}/content.tex}}",
-        r"\end{document}",
-        "",
-    ])
-    with open(os.path.join(out, "main.tex"), "w", encoding="utf-8") as f:
-        f.write(main_tex)
-
-    # Write .gitignore
-    with open(os.path.join(out, ".gitignore"), "w", encoding="utf-8") as f:
-        f.write("build/\npdf/\nweb/\n*.aux\n*.log\n*.nav\n*.out\n*.snm\n*.toc\n")
-
-    # Pre-populate rich starter slides when using the built-in default manifest
+    # Rich starter slides only with the built-in demo manifest
     if not args.config:
         os.makedirs(os.path.join(out, "00_overview"), exist_ok=True)
-        with open(os.path.join(out, "00_overview", "content.tex"), "w", encoding="utf-8") as f:
-            f.write(STARTER_OVERVIEW_CONTENT)
+        write_if_absent(os.path.join(out, "00_overview", "content.tex"), STARTER_OVERVIEW_CONTENT)
         os.makedirs(os.path.join(out, "01_coupling"), exist_ok=True)
-        with open(os.path.join(out, "01_coupling", "content.tex"), "w", encoding="utf-8") as f:
-            f.write(STARTER_COUPLING_CONTENT)
+        write_if_absent(os.path.join(out, "01_coupling", "content.tex"), STARTER_COUPLING_CONTENT)
 
-    # Generate persistent session-tracking sheets in tracking/
     write_tracking_sheets(out, manifest)
 
-    # Run sync_decks.py to generate common/decks_registry.tex, decks.mk, and remaining wrappers
-    subprocess.run([sys.executable, os.path.join(scripts_dst, "sync_decks.py"), out], check=True)
+    subprocess.run([sys.executable, os.path.join(out, "scripts", "sync_decks.py"), out], check=True)
     print(f"[DONE] Scaffolded multi-level presentation in {out}")
-    print("       Next steps:")
-    print(f"         cd {out}")
-    print("         make all")
+    print("       Next: cd into it, then `make doctor && make all`")
 
 
 def write_tracking_sheets(out_dir, manifest):
@@ -439,8 +415,8 @@ def write_tracking_sheets(out_dir, manifest):
     # 00_RESUME.md
     resume_md = f"""# Session Resume Guide (Safe `/clear` Handoff)
 
-> **Prompt to paste at the start of any fresh session:**
-> *"Read all files in `tracking/` (`00_RESUME.md`, `01_scoping.md`, `02_progress.md`, `03_decisions.md`) and `CHARTER.md` before making any edits, then let us continue slide by slide."*
+> Claude Code and Antigravity load `CLAUDE.md` / `AGENTS.md` automatically, and both point here.
+> Other agents: *"Read all files in `tracking/` and `CHARTER.md` before making any edits, then let us continue slide by slide."*
 
 ---
 
@@ -452,22 +428,25 @@ def write_tracking_sheets(out_dir, manifest):
 | **Subtitle** | {subtitle} |
 | **Author** | {author} |
 | **Decks** | {len(decks)} modular decks configured in `decks.json` |
-| **Design Charter** | Format B (*Single White Bar*) + 6 fixed rules (`CHARTER.md`) |
+| **Design Charter** | Single White Bar layout + 6 fixed rules (`CHARTER.md`) |
 
 ---
 
 ## Build, Verification & Publishing Commands
 
 ```bash
-make sync         # Regenerate common/decks_registry.tex & decks.mk after editing decks.json
-make all          # Compile all standalone PDFs + main.pdf + verify 100% GoToR links + build web/
-make pages        # Run make all + update local orphan gh-pages branch
+make doctor       # Pick a working pdflatex, check mutool / poppler
+make sync         # After editing decks.json: registry, decks.mk, wrappers, main.tex
+make all          # Standalone PDFs + bundle main.pdf + make check + web/
+make check        # Links + deck tree (reachable, returning) + charter lint
+make png DECK=id  # png/<id>/p-NN.png + png/<id>/_sheet.png for visual review
+make pages        # make all + update local orphan gh-pages branch
 git push origin main gh-pages   # Publish sources + 1-link GitHub Pages viewer
 ```
 
 ## Mandatory Resume Protocol
-1. Read `tracking/01_scoping.md` and `tracking/03_decisions.md` before editing any slide (never re-introduce rejected layout choices).
-2. Iterate **slide by slide** with visual verification (`pdftoppm -png -r 140`) and zero LaTeX warnings.
+1. Read `tracking/04_storyboard.md`, `tracking/01_scoping.md` and `tracking/03_decisions.md` before editing any slide (never re-introduce rejected layout choices).
+2. Iterate **slide by slide**: edit, `make check`, `make png DECK=<id>`, look at the sheet, then show the user.
 3. After each completed batch of slides, update `tracking/02_progress.md` and `tracking/03_decisions.md` before committing.
 """
 
@@ -484,20 +463,20 @@ git push origin main gh-pages   # Publish sources + 1-link GitHub Pages viewer
 
     scoping_md = f"""# Scoping Sheet — Charter, Notation & Deck Map
 
-## 1. Visual Standard (Locked)
-- **Layout**: Format B (*Single White Bar* — white header bar, hairline rule, centered bold *serif* title, optional left/right institutional logos configured in `decks.json`).
-- **Navigation**: Direct click-on-problem drill-down via `\\linkBox{{deck}}{{label}}{{node}}` + subtle `1.5 mm` gray `↗` corner chevron (`\\cornerJump{{node}}`). Companion decks return via the discreet `↩` icon beside the slide number (`\\returnLink{{parentDeck}}{{parentLabel}}`). **Never** print `Level 0` / `Level 1` labels or text buttons on slides.
-- **Six Rules**:
-  1. Conciseness ($\\le 30\\text{{--}}40$ words/slide, large *serif* math, zero grey prose cards).
-  2. Progressive spotlight (fixed anchor across 2–3 overlays, inactive context `opacity=0.22`, single focus in `#C81818`).
-  3. Direct visual coupling flows (equations $\\to$ curved arrows $\\to$ solver blocks $\\to$ state loop + block matrix).
-  4. Color restraint (90% black & neutral gray + single focus red `#C81818`; blue/orange allowed **only** on a two-solver coupling diagram).
-  5. Minimal unified notation & ISO 80000-2 (**scalars always italic, never bold**; **vectors always upright bold `\\mathbf{{...}}`, never italic**).
-  6. 100% scientific English & literature-only terminology (zero source-code identifiers).
+## 1. Visual Standard
+The rules live in `CHARTER.md` (single source; `make check` enforces the checkable ones).
+Project-specific departures from the charter, if any, are recorded in `tracking/03_decisions.md`.
+
+| Item | Value for this talk |
+|---|---|
+| Audience | *(e.g. conference session, thesis jury, group meeting)* |
+| Talk length | *(minutes → about one level-0 slide per minute)* |
+| Language | English |
+| Vector convention | upright bold `\\mathbf{{u}}` (house style; ISO 80000-2 would be bold italic) |
 
 ---
 
-## 2. Unified Notation Registry (ISO 80000-2)
+## 2. Unified Notation Registry
 
 *Fill and lock every physical symbol used across all levels so notation never drifts between decks.*
 
@@ -534,7 +513,7 @@ git push origin main gh-pages   # Publish sources + 1-link GitHub Pages viewer
 
 ## Global Deck Status
 
-| Deck | Level | Charter & Format B | Verified (`make all` + PNG) | Status & Next Action |
+| Deck | Level | Charter | Verified (`make all` + PNG) | Status & Next Action |
 |---|---|---|---|---|
 {prog_table}
 
@@ -568,7 +547,7 @@ git push origin main gh-pages   # Publish sources + 1-link GitHub Pages viewer
 
 | Date | Decision | Rationale |
 |---|---|---|
-| Initial | Locked Format B (*Single White Bar*) + 6 scientific design rules | Clean conference aesthetic, maximal whitespace, visual consistency across all levels |
+| Initial | Locked Single White Bar layout + 6 scientific design rules | Clean conference aesthetic, maximal whitespace, visual consistency across all levels |
 | Initial | Direct click-on-problem drill-down (`\\linkBox` + `1.5 mm` `↗` chevron + `↩` return) | Removes slide UI clutter while keeping instant multi-level navigation in PDF and browser |
 | Initial | Standalone per-deck PDFs + `web/index.html` + single-file `web/presentations.html` | Fast compilation, 100% link verification via `mutool`, 1-link GitHub Pages & offline sharing |
 
@@ -578,7 +557,7 @@ git push origin main gh-pages   # Publish sources + 1-link GitHub Pages viewer
 - Printing `Level 0` / `Level 1` badges or text navigation buttons on slides.
 - Grey prose bullet boxes or `\\card` paragraphs exceeding 30–40 words per slide.
 - Source-code variable names, internal solver flags, or informal phrasing on slides.
-- Bold scalar symbols or italicized vector symbols (violates ISO 80000-2).
+- Bold scalar symbols or italicized vector symbols (breaks the notation convention).
 
 ---
 
@@ -589,11 +568,41 @@ git push origin main gh-pages   # Publish sources + 1-link GitHub Pages viewer
 - Wrap multi-line TikZ title nodes in `\\raggedright` to prevent `Underfull \\hbox` warnings.
 """
 
+    story_rows = []
+    for d in decks[1:]:
+        story_rows.append(
+            f"| `{d.get('parent_deck', '?')}#{d.get('parent_label', '?')}` | *(the question this answers)* | `{d['id']}` (level {d.get('level', 1)}) | *(one sentence)* |"
+        )
+    storyboard_md = f"""# Storyboard — what each slide says, and what each click answers
+
+Fill this BEFORE writing TikZ. Method: `references/storyboard_method.md` of the skill.
+
+## Level 0 — the talk ({title})
+
+One line per logical slide (overlays of the same frame share one line).
+
+| # | Label | Message (one sentence the audience must keep) | Anchor (equation / figure kept fixed) | Overlay steps | Hotspots → deck |
+|---|---|---|---|---|---|
+| 1 | `s0_title` | *(the claim of the talk)* | title schematic | 1 | — |
+
+## Drill-downs — anticipated questions
+
+Each companion deck exists because someone in the room may ask one precise question.
+
+| Clicked on | Question it answers | Deck | Answer in one sentence |
+|---|---|---|---|
+{chr(10).join(story_rows)}
+
+## Cut list
+Material that is true but answers no question above: leave it out, or park it here.
+"""
+
     files = {
         "00_RESUME.md": resume_md,
         "01_scoping.md": scoping_md,
         "02_progress.md": progress_md,
         "03_decisions.md": decisions_md,
+        "04_storyboard.md": storyboard_md,
     }
     for fname, content in files.items():
         path = os.path.join(tracking_dir, fname)

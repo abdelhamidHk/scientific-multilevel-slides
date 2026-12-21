@@ -1,5 +1,5 @@
 % ============================================================================
-% style_scientific.sty — Generic Format B (Single White Bar) Multi-Level Theme
+% style_scientific.sty — Single White Bar multi-level theme
 %   - Driven dynamically by common/decks_registry.tex (generated from decks.json)
 %   - Works with 0, 1, 2, or N configurable institutional logos
 %   - Zero "Level 0 / Level 1" chrome on slides:
@@ -8,7 +8,7 @@
 %   - Strict ISO serif math (\usefonttheme[onlymath]{serif}) + semantic palette
 % ============================================================================
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{style_scientific}[2026/12/21 Generic Format B multi-level scientific theme]
+\ProvidesPackage{style_scientific}[2026/12/21 Single White Bar multi-level scientific theme]
 
 % --- Encoding & typography ---
 \RequirePackage[utf8]{inputenc}
@@ -79,6 +79,8 @@
   \renewcommand{\deckRoot}{#2}%
 }
 
+% Bundle mode (main.tex, standalone flag off): every deck lives in one PDF and
+% every link is an internal \hyperlink, so frame labels must be unique across decks.
 % Emit native PDF GoToR link when target is another standalone PDF, else internal \hyperlink
 \newcommand{\sci@gotor}[3]{\hyper@linkfile{#3}{#1}{#2}}
 \newcommand{\deckLink}[3]{% #1=targetDeck, #2=targetLabel, #3=clickableContent
@@ -96,20 +98,14 @@
   \fi%
 }
 
-% Resolve repository root automatically across arbitrary folder depths (0, 1, 2, 3)
-\IfFileExists{common/decks_registry.tex}{%
-  \def\sci@root{.}%
-}{%
-  \IfFileExists{../common/decks_registry.tex}{%
-    \def\sci@root{..}%
-  }{%
-    \IfFileExists{../../common/decks_registry.tex}{%
-      \def\sci@root{../..}%
-    }{%
-      \def\sci@root{../../..}%
-    }%
-  }%
-}
+% Repository root: generated wrappers \def\sciRoot before \usepackage (any depth).
+% Fallback for hand-written wrappers: probe up to three levels.
+\@ifundefined{sciRoot}{%
+  \IfFileExists{common/decks_registry.tex}{\def\sci@root{.}}{%
+    \IfFileExists{../common/decks_registry.tex}{\def\sci@root{..}}{%
+      \IfFileExists{../../common/decks_registry.tex}{\def\sci@root{../..}}{%
+        \def\sci@root{../../..}}}}%
+}{\let\sci@root\sciRoot}
 \newcommand{\sciAsset}[1]{\sci@root/#1}
 
 % Configurable institutional logo slots (populated by common/decks_registry.tex or empty by default)
@@ -126,7 +122,7 @@
   \input{\sci@root/common/decks_registry.tex}%
 }{}
 
-% --- FORMAT B HEADER: Single pure-white line (Left logos | Centered Title | Right logo) ---
+% --- HEADER: Single pure-white line (Left logos | Centered Title | Right logo) ---
 \setbeamertemplate{frametitle}{%
   \nointerlineskip%
   \begin{tikzpicture}[remember picture, overlay]
@@ -151,7 +147,7 @@
   \vspace{0.82cm}%
 }
 
-% --- FORMAT B FOOTER: Citation rule bottom-left | Bold slide number bottom-right ---
+% --- FOOTER: Citation rule bottom-left | Bold slide number bottom-right ---
 \setbeamertemplate{footline}{%
   \begin{tikzpicture}[remember picture, overlay]
     \draw[black!50, line width=0.45pt]
@@ -209,7 +205,7 @@
 }
 \newcommand{\returnLink}[2]{\deckLink{#1}{#2}{\returnIcon}}
 
-% --- Format B Standalone Title Slide Body ---
+% --- Standalone Title Slide Body ---
 % Main deck:      \mainTitleBody{<optional right-side TikZ artwork>}
 % Companion deck: \companionTitleBody{parentDeck}{parentLabel}
 \newcommand{\mainTitleBody}[1]{%

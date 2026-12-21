@@ -318,12 +318,10 @@ const backdrop = document.getElementById('drawer-backdrop');
 const drawerList = document.getElementById('drawer-list');
 const btnCloseDrawer = document.getElementById('btn-close-drawer');
 
-const LEVEL_COLORS = ['#3b82f6', '#d97706', '#10b981', '#a855f7'];
+// Same restraint as the slides: grey by depth, red only for the active deck (CSS).
+const LEVEL_COLORS = ['#f1f5f9', '#94a3b8', '#64748b', '#475569'];
 function levelName(lvl) {
-  if (lvl === 0) return 'Level 0 — Conference Overview';
-  if (lvl === 1) return 'Level 1 — Detailed Formulations';
-  if (lvl === 2) return 'Level 2 — Mathematical Derivations';
-  return `Level ${lvl} — Deep Technical Notes`;
+  return lvl === 0 ? 'Main talk' : `Depth ${lvl}`;
 }
 
 const svgUrlCache = new Map();
@@ -356,7 +354,8 @@ function renderDrawer() {
       const item = document.createElement('div');
       item.className = 'deck-item' + (id === curDeck ? ' active' : '');
       const col = LEVEL_COLORS[lvl % LEVEL_COLORS.length];
-      item.innerHTML = `<span class="left"><span class="lvl-dot" style="background:${col}"></span><span>${d.title}</span></span><span class="cnt">${d.pages.length}</span>`;
+      item.innerHTML = `<span class="left"><span class="lvl-dot" style="background:${col}"></span><span class="ttl"></span></span><span class="cnt">${d.pages.length}</span>`;
+      item.querySelector('.ttl').textContent = d.title;
       item.addEventListener('click', () => { closeDrawer(); show(id, 1, true, true); });
       drawerList.appendChild(item);
     }
@@ -387,10 +386,10 @@ async function show(deckId, pageNum, pushHistory = true, updateHash = true) {
   if (seq !== renderSeq) return;
 
   img.src = url;
-  deckName.textContent = `L${deck.level} · ${deck.title}`;
+  deckName.textContent = deck.title;
   counter.textContent = `${p} / ${deck.pages.length}`;
   lvlDot.style.background = LEVEL_COLORS[deck.level % LEVEL_COLORS.length];
-  document.title = `L${deck.level} · ${deck.title} (${p}/${deck.pages.length})`;
+  document.title = `${deck.title} (${p}/${deck.pages.length})`;
 
   btnBack.disabled = backStack.length === 0;
   backChip.classList.toggle('shown', backStack.length > 0);
@@ -412,7 +411,7 @@ async function show(deckId, pageNum, pushHistory = true, updateHash = true) {
     a.style.width = lk.w + '%';
     a.style.height = lk.h + '%';
     const tgt = DATA.decks[lk.deck];
-    a.title = tgt ? `L${tgt.level} · ${tgt.title} — slide ${lk.page}` : `${lk.deck} #${lk.page}`;
+    a.title = tgt ? `${tgt.title} — slide ${lk.page}` : `${lk.deck} #${lk.page}`;
     a.addEventListener('click', (e) => {
       e.preventDefault();
       show(lk.deck, lk.page, true, true);
@@ -425,7 +424,11 @@ async function show(deckId, pageNum, pushHistory = true, updateHash = true) {
 
   if (updateHash) {
     const h = `#${deckId}/${p}`;
-    if (location.hash !== h) history.replaceState(null, '', h);
+    // A drill-down gets its own history entry so the browser Back button returns too.
+    if (location.hash !== h) {
+      if (pushHistory) history.pushState(null, '', h);
+      else history.replaceState(null, '', h);
+    }
   }
 }
 
@@ -486,6 +489,21 @@ function loadFromHash() {
   else show(DATA.order[0], 1, false, true);
 }
 window.addEventListener('hashchange', loadFromHash);
+window.addEventListener('popstate', () => {
+  if (backStack.length) backStack.pop();
+  loadFromHash();
+});
+
+// Tablet / phone: swipe left or right to change slide.
+let touchX = null;
+document.addEventListener('touchstart', (e) => { touchX = e.changedTouches[0].clientX; }, { passive: true });
+document.addEventListener('touchend', (e) => {
+  if (touchX === null) return;
+  const dx = e.changedTouches[0].clientX - touchX;
+  touchX = null;
+  if (Math.abs(dx) > 50) show(curDeck, curPage + (dx < 0 ? 1 : -1), false, true);
+}, { passive: true });
+
 loadFromHash();
 </script>
 </body>

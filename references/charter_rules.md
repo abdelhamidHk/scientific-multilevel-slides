@@ -1,73 +1,91 @@
-# Scientific Multi-Level Presentation Charter (Format B + 6 Rules)
+# Presentation Charter — Single White Bar layout + 6 rules
 
-This charter defines the fixed visual, pedagogical, and typographic standard for
-all presentations created with the `scientific-multilevel-slides` skill.
+The fixed visual, pedagogical and typographic standard of every deck built with
+`scientific-multilevel-slides`. A project may depart from a rule only by recording the
+departure and its reason in `tracking/03_decisions.md`.
 
----
-
-## Layout Standard — Format B (*Single White Bar*)
-
-- **Header (`0.84 cm`, pure white, zero gray bands)**:
-  - Left: optional compact lab/agency logos (configured in `decks.json`, works cleanly with 0, 1, 2, or more logos).
-  - Center: bold *serif* title in pure black (`\rmfamily\large\bfseries`).
-  - Right: optional university/institution logo.
-  - Closed by a single thin neutral hairline (`LightRule`, `0.55pt`).
-- **Title slides**:
-  - Top-right: optional institution logo above a hairline rule.
-  - Bottom-left: optional full partner logos.
-  - Left main block: bold *serif* title (wrap hyphenated acronyms like `\mbox{PDE-ODE}` to prevent mid-acronym line breaks), muted subtitle, short red + gray accent rule, author, date.
-  - Right visual: clean vector schematic summarizing the scientific problem.
-- **Footer**:
-  - Bottom-left: thin rule (`0.45pt`) + tiny italic numbered citations (`1: Author et al., Journal (Year)`).
-  - Bottom-right: pure bold *serif* slide number (`3`).
-- **Zero UI chrome on slides**:
-  - **No `Level 0` / `Level 1` labels, no colored pills, no text navigation buttons** printed on slides.
-  - **Drill down**: click **directly on the equation, solver, or diagram block** itself (`\linkBox`), signaled only by a tiny `1.5 mm` neutral gray `↗` corner chevron (`\cornerJump`) and a subtle hover outline in the browser.
-  - **Return back**: discreet clickable **`↩`** icon tucked beside the bottom-right slide number on companion decks (`\returnLink`), plus `Esc` / `Backspace` and a floating `← Back` chip in the browser viewer.
+Each rule says how it is checked: **[lint]** = `make check` fails or warns,
+**[look]** = only visible on the rendered PNG, so it must be looked at.
 
 ---
 
-## The 6 Fixed Rules
+## Layout — Single White Bar
 
-### Rule 1 — Radical Conciseness ($\le 30\text{--}40$ words / slide)
-- Equations (*serif* math via `\usefonttheme[onlymath]{serif}`) and diagrams carry the slide.
-- Use short 2–5 word labels (`in \Omega_1`, `on \Sigma`, `Iterative coupling`) — **never prose paragraphs**, **never grey bullet cards**, **never exclamation marks**.
-- Detailed derivations belong in Level 1 / Level 2 companion decks.
-
-### Rule 2 — Progressive Spotlight (1 fixed anchor, 1 active focus per step)
-- Keep the exact same equation system or geometric schematic anchored across 2–3 consecutive Beamer overlays (the bottom-right slide number stays constant across steps of the same logical slide).
-- Dim inactive background elements uniformly (`opacity = 0.20`–`0.26`) and spotlight **one single active element** at full contrast inside a crisp white box with a thin red frame (`FocusRed`) or attention arrow.
-
-### Rule 3 — Visual Coupling & Algorithm Flows
-- Show coupled solvers, workflows, or multi-physics architectures visually:
-  - Group governing equations by sub-problem;
-  - Draw curved arrows directly from each equation group to its solver block;
-  - Show the outer time-step / iteration loop carrying the state vector, coloring **in red only the variables updated at each stage**;
-  - Show block matrix / sparsity structure rather than bullet lists.
-
-### Rule 4 — Strict Color Restraint (90% Black & Gray + 1 Focus Red)
-- **Base (90% of slide)**: pure white canvas, black text and equations, soft neutral grays (`black!8`–`black!28`) for grids, secondary domains, and neutral frames. **Zero rainbow titles or decorative colored boxes.**
-- **Focus Red (`#C81818`)**: reserved **exclusively** for the active spotlight focus, key interfaces/boundaries, updated state variables, and attention arrows.
-- **Blue / Orange pair (sole exception)**: permitted **only** when separating two coupled sub-problems on a bi-solver architecture diagram (always on a pure white fill).
-
-### Rule 5 — Minimal Unified Notation & Strict ISO 80000-2 Typography
-- **Minimal symbol table**: define one unique symbol per physical quantity across all levels; eliminate redundant aliases.
-- **Scalars**: **always italic, never bold** ($T, p, \rho, \varepsilon, V, A, d, \lambda, \mu, F, \alpha, \phi$).
-  - *Watch out*: never place scalar math inside `{\bfseries ...}`, `\textbf{...}`, or TikZ `font=\small\bfseries`! Always write `{\bfseries Energy balance} ($T_1, T_2$)` and `font=\small` on scalar TikZ nodes.
-- **Vectors & column states**: **always upright bold (`\mathbf{...}`), never italic** ($\mathbf{u}, \mathbf{n}, \mathbf{x}, \mathbf{d}, \mathbf{j}, \mathbf{F}, \mathbf{U}, \mathbf{f}, \mathbf{s}$).
-- **Descriptive subscripts**: upright Roman (`\text{eff}`, `\text{corr}`, `\text{max}`).
-
-### Rule 6 — 100% Scientific English & Literature Terminology
-- All slide text, titles, diagram annotations, citations, and web-viewer labels must be in crisp academic **English**.
-- **Zero source-code jargon**: never display internal variable names, solver flags, patch IDs, or subroutine names on slides (at any level). Always use established peer-reviewed literature terminology (e.g., *implicit Runge–Kutta integration*, *finite-volume flux reconstruction*, *Krylov subspace preconditioning*, *Robin boundary condition*).
+- **Header (0.84 cm, pure white)**: optional lab/agency logos left, bold serif frame
+  title centred in black, optional institution logo right, closed by one thin hairline
+  (`LightRule`, 0.55 pt). Logos are set in `decks.json` (0, 1, 2 or more).
+- **Title slides**: institution logo top-right above a hairline; partner logos
+  bottom-left; bold serif title (wrap hyphenated acronyms: `\mbox{PDE-ODE}`), muted
+  subtitle, short red + grey accent rule, author, date; a vector schematic of the
+  problem on the right.
+- **Footer**: thin rule + tiny italic numbered citations bottom-left
+  (`\slideCite{1: Author et al., Journal (Year)}`); bold serif slide number bottom-right.
+- **No navigation chrome on slides** **[lint]**: no "Level 0 / Level 1" text, no
+  coloured pills, no text buttons. Drill-down = click on the block itself
+  (`\linkBox`), signalled by a 1.5 mm grey `↗` (`\cornerJump`). Return = the small
+  `↩` beside the slide number (`\returnLink`), plus Esc / Backspace / browser Back
+  in the web viewer.
 
 ---
 
-## Pre-Publish Quality Gate Checklist
+## The 6 rules
 
-Before delivering or publishing any deck:
-- [ ] `make all` succeeds with **0 `Overfull`/`Underfull` warnings** on edited decks.
-- [ ] `scripts/check_links.py` reports **ALL LINKS VERIFIED OK (100%)**.
-- [ ] Every edited slide rendered via `pdftoppm -png -r 140` and visually inspected for overlaps, line wraps, and margins.
-- [ ] Zero bold scalars in figures or headings; all vectors upright bold `\mathbf{...}`.
-- [ ] Zero `Level 0` / `Level 1` labels or code identifiers visible on slides.
+### Rule 1 — Radical conciseness (≤ 40 words per slide) **[lint: word count]**
+- Equations and diagrams carry the slide. Equations at `\normalsize` or larger.
+- Labels of 2–5 words (`in \Omega_1`, `on \Sigma`, `Iterative coupling`). No prose
+  paragraphs, no grey bullet cards, no exclamation marks.
+- Anything longer is a companion deck (see `storyboard_method.md`).
+
+### Rule 2 — Progressive spotlight (one anchor, one focus per step) **[look]**
+- Keep the same equation system or schematic fixed across 2–3 overlays of one frame
+  (the slide number stays constant across them).
+- Dim inactive elements to `opacity=0.22`; show one active element at full contrast,
+  framed in `FocusRed` or pointed at by a red arrow.
+- Overlay values go through per-overlay macros, never `\alt<>` inside TikZ options
+  **[lint]** (`patterns_cookbook.md` § 1).
+
+### Rule 3 — Visual coupling and algorithm flows **[look]**
+- Group governing equations by sub-problem; draw curved arrows from each group to its
+  solver block; show the outer loop carrying the state, with **only the variables
+  updated at that stage in red**; show block-matrix structure rather than bullets.
+
+### Rule 4 — Colour restraint (≈90 % black and grey + one focus red) **[lint: named colours]**
+- Base: white canvas, black text and equations, greys `black!8`–`black!28` for grids,
+  secondary domains and neutral frames.
+- `FocusRed` (`#C81818`) only for the active focus, key interfaces, updated state
+  variables and attention arrows.
+- `Steel` (blue) / `Ochre` (orange): only to tell two coupled sub-problems apart on a
+  two-solver architecture diagram, always on white.
+
+### Rule 5 — One notation, consistent typography **[look]**
+- One symbol per physical quantity across all decks; the registry is
+  `tracking/01_scoping.md` § 2.
+- **Scalars**: italic, never bold (`T, p, \rho, \varepsilon`).
+- **Vectors, matrices, column states**: upright bold `\mathbf{u}`, `\mathbf{A}`.
+  This is a house convention common in computational-physics journals; ISO 80000-2
+  itself sets vectors in bold *italic* (`\boldsymbol{u}`). Pick one per project and
+  record it in `tracking/01_scoping.md`.
+- Descriptive subscripts upright: `\text{eff}`, `\text{max}`.
+- How a scalar becomes bold here: only through `\mathbf`, `\boldsymbol` or
+  `\boldmath`. `\bfseries`, `\textbf` and `font=\bfseries` do **not** embolden math
+  in this theme (serif math font, normal math version), so bold headings around
+  `$T_1$` are safe.
+
+### Rule 6 — One language, literature terminology **[lint: code-like text]**
+- One language per presentation, English by default (record another choice in
+  `tracking/01_scoping.md`).
+- No source-code identifiers, solver flags, subroutine names or `\texttt` on slides, at
+  any level. Use the established terms (*implicit Runge–Kutta integration*,
+  *finite-volume flux reconstruction*, *Krylov subspace preconditioning*).
+
+---
+
+## Quality gate before showing or publishing a deck
+
+| Check | How |
+|---|---|
+| Compiles, references settled | `make all` (reruns pdflatex until stable) |
+| No Overfull box, unique labels, no `\alt<>` in TikZ options, no `\linkBox` in a scaled scope, no "Level N" text | `make check` (errors) |
+| Every link resolves, every companion deck reachable and returning | `make check` |
+| Word budget, named colours, code-like text, missing `\returnLink` | `make check` (warnings: fix or justify) |
+| Overlaps, wraps, margins, spotlight reads, notation | `make png DECK=<id>`, look at `png/<id>/_sheet.png`, then the suspect pages |
