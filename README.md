@@ -1,0 +1,221 @@
+# Scientific Multi-Level Slides
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-black.svg)](./LICENSE)
+[![LaTeX Beamer](https://img.shields.io/badge/LaTeX-Beamer%2016:9-1E5693.svg)](#prerequisites)
+[![Web Viewer](https://img.shields.io/badge/Viewer-Vector%20SVG%20%2B%20Offline%20HTML-C81818.svg)](#publish-online-or-share-offline)
+
+A **reusable AI Agent Skill** (compatible with Antigravity and agentic coding assistants) and **standalone LaTeX Beamer toolkit** for building publication-grade, **interactive multi-level scientific presentations** on any research topic.
+
+Present a clean, uncluttered conference talk at **Level 0**, and whenever an audience member or collaborator asks for mathematical or algorithmic details, **click directly on any equation, solver block, or diagram** to drill down into standalone **Level 1** or **Level 2** companion decks — then press `Esc` / `Backspace` or click `↩` to return seamlessly.
+
+---
+
+## Key Features
+
+- **Direct click-on-problem drill-down (zero UI clutter)**: no noisy `Level 0` / `Level 1` labels or text buttons on slides. Clickable problem blocks are marked only by a tiny `1.5 mm` neutral gray `↗` corner chevron (`\linkBox` + `\cornerJump`), and companion decks return via a discreet `↩` icon beside the slide number (`\returnLink`).
+- **Modular multi-folder Beamer architecture**: each level compiles as a fast standalone PDF (`00_overview/`, `01_<topic>/`, `01_<topic>/02_<subtopic>/`) driven by a single `decks.json` manifest — never a slow 200-slide monolith.
+- **Native PDF + Web SVG + Single-File Offline HTML**:
+  - Cross-PDF `/GoToR` links verified 100% automatically via `mutool` (`scripts/check_links.py`).
+  - Interactive vector-SVG web viewer (`web/index.html`) ready for **1-link GitHub Pages** hosting (`make pages`).
+  - Self-contained **single-file offline viewer** (`web/presentations.html`) using native browser gzip decompression — email one HTML file, zero server, works in Firefox / Chrome / Safari.
+- **Locked Publication-Grade Visual Standard (Format B + 6 Rules)**:
+  1. **Radical conciseness** ($\le 30\text{--}40$ words/slide, large *serif* equations, zero prose cards).
+  2. **Progressive spotlight** (1 fixed equation/figure anchor, inactive context dimmed, 1 red focus per step).
+  3. **Visual coupling flows** (grouped equations $\to$ curved arrows $\to$ solver blocks $\to$ state loop with updated variables in red + block matrix).
+  4. **Strict color restraint** (90% black & neutral gray + single focus red `#C81818`; blue/orange reserved solely for two-solver coupling diagrams).
+  5. **Minimal unified notation & ISO 80000-2 typography** (scalars always italic and never bold; vectors always upright bold `\mathbf{...}` and never italic).
+  6. **100% scientific English & literature-only terminology** (zero source-code variable names or internal flags).
+- **Zero-config or custom institutional logos**: clean *Single White Bar* header works with `0`, `1`, `2`, or more custom PNG logos configured in `decks.json`.
+
+---
+
+## Repository Structure
+
+```text
+scientific-multilevel-slides/
+├── SKILL.md                        # Agent skill instructions & workflow
+├── README.md                       # Documentation (this file)
+├── LICENSE                         # MIT License
+├── references/
+│   ├── charter_rules.md            # Format B layout + 6 scientific design rules
+│   └── patterns_cookbook.md        # Reusable Beamer/TikZ spotlight & hotspot recipes
+├── resources/
+│   └── style_scientific.sty        # Generic Format B Beamer theme driven by decks.json
+├── examples/
+│   └── sample_decks.json           # Example 3-level manifest with custom logos
+└── scripts/
+    ├── init_presentation.py        # 1-command project scaffolder
+    ├── sync_decks.py               # Syncs decks.json -> LaTeX registry & Makefile
+    ├── check_links.py              # Verifies 100% of GoToR / GoTo PDF destinations
+    ├── build_web.py                # Builds web/index.html + offline presentations.html
+    └── update_gh_pages.sh          # Publishes web/ to orphan gh-pages branch
+```
+
+---
+
+## Prerequisites
+
+Install standard TeX Live, MuPDF (`mutool`), Poppler (`pdftocairo`, `pdftoppm`), and Python 3:
+
+- **Ubuntu / Debian**:
+  ```bash
+  sudo apt install texlive-latex-base texlive-latex-recommended texlive-latex-extra \
+                   texlive-pictures texlive-fonts-recommended mupdf-tools poppler-utils python3 make
+  ```
+- **macOS (Homebrew)**:
+  ```bash
+  brew install --cask mactex-no-gui
+  brew install mupdf-tools poppler python3
+  ```
+
+---
+
+## Installation
+
+### Option 1 — Install as an AI Agent Skill (Antigravity / `.agents/skills`)
+
+Install **globally** (available in all your workspaces):
+
+```bash
+git clone https://github.com/abdelhamidHk/scientific-multilevel-slides.git \
+  ~/.agents/skills/scientific-multilevel-slides
+```
+
+Or install **per-project** (version-controlled with your team):
+
+```bash
+git clone https://github.com/abdelhamidHk/scientific-multilevel-slides.git \
+  .agents/skills/scientific-multilevel-slides
+```
+
+Once installed, simply ask your agent:
+> *"Create a multi-level scientific presentation on [your topic] using `scientific-multilevel-slides`."*
+
+### Option 2 — Use Standalone via CLI (No AI Agent Required)
+
+Clone anywhere and run the scaffolder directly:
+
+```bash
+git clone https://github.com/abdelhamidHk/scientific-multilevel-slides.git
+python3 scientific-multilevel-slides/scripts/init_presentation.py --out my-talk
+cd my-talk
+make all
+```
+
+To scaffold with your own manifest and institutional logos:
+
+```bash
+python3 scientific-multilevel-slides/scripts/init_presentation.py \
+  --out my-talk \
+  --config path/to/decks.json \
+  --logos path/to/logo_pngs/
+```
+
+---
+
+## Usage & Workflow
+
+### 1. Configure Decks & Logos in `decks.json`
+
+Edit `decks.json` to define your presentation metadata, optional logos, and arbitrarily deep deck hierarchy (see [examples/sample_decks.json](./examples/sample_decks.json)):
+
+```json
+{
+  "title": "Your Presentation Title",
+  "subtitle": "Concise Technical Subtitle",
+  "author": "Your Name",
+  "date": "December 2026",
+  "short_title": "Short Browser Title",
+  "download_filename": "my_presentations.html",
+  "logos": {
+    "left_banner": ["common/logos/lab.png", "common/logos/agency.png"],
+    "left_title": ["common/logos/lab_full.png", "common/logos/agency.png"],
+    "right": "common/logos/university.png"
+  },
+  "decks": [
+    {
+      "id": "overview",
+      "level": 0,
+      "dir": "00_overview",
+      "file": "00_overview",
+      "title": "Conference Overview"
+    },
+    {
+      "id": "method",
+      "level": 1,
+      "dir": "01_method",
+      "file": "01_method",
+      "title": "Numerical Method",
+      "parent_deck": "overview",
+      "parent_label": "s0_equations",
+      "entry_label": "s1_method"
+    }
+  ]
+}
+```
+
+Whenever you add, remove, or rename decks in `decks.json`, regenerate the LaTeX link registry and Makefile targets:
+
+```bash
+make sync
+```
+
+*(Leave `"logos"` empty or omit logo files to use a clean logo-free white header.)*
+
+### 2. Author Slides with Direct Click-on-Problem Links
+
+Make any TikZ equation box, solver block, or diagram directly clickable without adding text buttons:
+
+```latex
+% Inside a tikzpicture (outside scaled scopes):
+\cornerJump{MYBOX}
+\linkBox{method}{s1_method}{MYBOX}
+```
+
+On companion decks, add the discreet bottom-right `↩` return icon beside the slide number:
+
+```latex
+\begin{frame}[label=s1_method]{Discrete Formulation}
+                              {\returnLink{overview}{s0_equations}}
+  ...
+\end{frame}
+```
+
+See [references/patterns_cookbook.md](./references/patterns_cookbook.md) for full progressive spotlight, coupling architecture, and ISO math patterns.
+
+### 3. Build & Verify
+
+```bash
+make all
+```
+
+This automatically:
+1. Compiles every standalone PDF into `pdf/<dir>/<file>.pdf` plus lightweight `pdf/main.pdf`.
+2. Runs `scripts/check_links.py` to verify **100%** of cross-PDF `/GoToR` links and named destinations.
+3. Generates `web/index.html` (folder vector SVGs) and `web/presentations.html` (1-file offline viewer).
+
+### 4. Publish Online or Share Offline
+
+- **Offline (email / USB)**: send `web/presentations.html` — opens directly in Firefox, Chrome, or Safari with full vector sharpness and interactive click-to-drill-down.
+- **1-link GitHub Pages**:
+  ```bash
+  make pages
+  git push origin main gh-pages
+  ```
+  Then enable **Settings → Pages → Deploy from a branch → `gh-pages` / `(root)`** once on GitHub.
+
+### Keyboard Controls in the Web Viewer
+
+| Key / Action | Behavior |
+|---|---|
+| `←` / `→` or `Space` | Previous / next slide (including progressive spotlight steps) |
+| Click any block (`↗`) | Drill down directly into the linked companion presentation |
+| `Esc` / `Backspace` / `↩` / `← Back` | Return to the exact previous slide in navigation history |
+| `M` | Toggle the full multi-level presentation map sidebar |
+| `F` | Toggle fullscreen mode |
+
+---
+
+## License
+
+Released under the [MIT License](./LICENSE).

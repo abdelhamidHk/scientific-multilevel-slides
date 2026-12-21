@@ -1,0 +1,63 @@
+{
+  "title": "Coupled Multi-Scale Numerical Framework",
+  "subtitle": "Implicit Formulation, Operator Coupling, and Discretization Analysis",
+  "author": "Author Name",
+  "date": "December 2026",
+  "short_title": "Multi-Level Scientific Presentation",
+  "download_filename": "scientific_presentations.html",
+  "logos": {
+    "left_banner": [
+      "common/logos/lab_banner.png",
+      "common/logos/agency.png"
+    ],
+    "left_title": [
+      "common/logos/lab_full.png",
+      "common/logos/agency.png"
+    ],
+    "right": "common/logos/university.png"
+  },
+  "decks": [
+    {
+      "id": "overview",
+      "level": 0,
+      "dir": "00_overview",
+      "file": "00_overview",
+      "title": "Conference Overview",
+      "subtitle": "Implicit Formulation, Operator Coupling, and Discretization Analysis",
+      "title_tex": "Coupled Multi-Scale Numerical Framework"
+    },
+    {
+      "id": "formulation",
+      "level": 1,
+      "dir": "01_formulation",
+      "file": "01_formulation",
+      "title": "Governing Formulation",
+      "subtitle": "Conservation Laws and Interfacial Jump Conditions",
+      "parent_deck": "overview",
+      "parent_label": "s0_equations",
+      "entry_label": "s1_formulation"
+    },
+    {
+      "id": "coupling",
+      "level": 1,
+      "dir": "01_coupling",
+      "file": "01_coupling",
+      "title": "Coupled Solver Architecture",
+      "subtitle": "Fixed-Point Iteration and Block Linear System",
+      "parent_deck": "overview",
+      "parent_label": "s0_coupling",
+      "entry_label": "s1_coupling"
+    },
+    {
+      "id": "derivation",
+      "level": 2,
+      "dir": "01_coupling/02_derivation",
+      "file": "02_derivation",
+      "title": "Linear Algebra & Preconditioning",
+      "subtitle": "Block Schur Complement and Krylov Acceleration",
+      "parent_deck": "coupling",
+      "parent_label": "s1_coupling",
+      "entry_label": "s2_derivation"
+    }
+  ]
+}

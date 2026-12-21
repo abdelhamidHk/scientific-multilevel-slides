@@ -1,0 +1,427 @@
+#!/usr/bin/env python3
+"""Scaffold a complete, ready-to-compile multi-level scientific presentation repository.
+
+Usage:
+  python3 init_presentation.py --out <target_dir> [--config custom_decks.json] [--logos dir_with_pngs]
+"""
+import argparse
+import json
+import os
+import shutil
+import stat
+import subprocess
+import sys
+
+
+DEFAULT_MANIFEST = {
+    "title": "Coupled Multi-Scale Numerical Framework",
+    "subtitle": "Implicit Formulation, Operator Coupling, and Discretization Analysis",
+    "author": "Author Name",
+    "date": "December 2026",
+    "short_title": "Multi-Level Scientific Presentation",
+    "download_filename": "scientific_presentations.html",
+    "logos": {
+        "left_banner": [],
+        "left_title": [],
+        "right": "",
+    },
+    "decks": [
+        {
+            "id": "overview",
+            "level": 0,
+            "dir": "00_overview",
+            "file": "00_overview",
+            "title": "Conference Overview",
+            "subtitle": "Implicit Formulation, Operator Coupling, and Discretization Analysis",
+            "title_tex": "Coupled Multi-Scale Numerical Framework",
+        },
+        {
+            "id": "formulation",
+            "level": 1,
+            "dir": "01_formulation",
+            "file": "01_formulation",
+            "title": "Governing Formulation",
+            "subtitle": "Conservation Laws and Interfacial Jump Conditions",
+            "parent_deck": "overview",
+            "parent_label": "s0_equations",
+            "entry_label": "s1_formulation",
+        },
+        {
+            "id": "coupling",
+            "level": 1,
+            "dir": "01_coupling",
+            "file": "01_coupling",
+            "title": "Coupled Solver Architecture",
+            "subtitle": "Fixed-Point Iteration and Block Linear System",
+            "parent_deck": "overview",
+            "parent_label": "s0_coupling",
+            "entry_label": "s1_coupling",
+        },
+        {
+            "id": "derivation",
+            "level": 2,
+            "dir": "01_coupling/02_derivation",
+            "file": "02_derivation",
+            "title": "Linear Algebra & Preconditioning",
+            "subtitle": "Block Schur Complement and Krylov Acceleration",
+            "parent_deck": "coupling",
+            "parent_label": "s1_coupling",
+            "entry_label": "s2_derivation",
+        },
+    ],
+}
+
+MAKEFILE_TEMPLATE = r"""# ============================================================================
+# Makefile — Modular Multi-Level Scientific Presentation Build Pipeline
+#   make sync        : regenerate common/decks_registry.tex & decks.mk from decks.json
+#   make all         : compile all standalone PDFs + main.pdf + verify links + build web/
+#   make check-links : verify 100% of GoToR & GoTo PDF destinations via mutool
+#   make web         : generate interactive SVG viewer (web/index.html + presentations.html)
+#   make pages       : build all + update local orphan gh-pages branch
+#   make clean       : remove build/, pdf/, and web/
+# ============================================================================
+PDFLATEX := $(shell command -v pdflatex || echo /usr/bin/pdflatex)
+PYTHON   := $(shell command -v python3  || echo /usr/bin/python3)
+BUILD    := build
+PDF_DIR  := pdf
+WEB_DIR  := web
+
+include decks.mk
+
+STANDALONE_PDFS := $(addprefix $(PDF_DIR)/,$(addsuffix .pdf,$(DECKS)))
+
+.PHONY: sync all standalone overleaf check-links web pages clean
+
+sync:
+	@$(PYTHON) scripts/sync_decks.py .
+
+all: standalone overleaf check-links web
+
+standalone: $(STANDALONE_PDFS)
+
+overleaf: $(PDF_DIR)/main.pdf
+
+$(PDF_DIR)/main.pdf: main.tex common/style_scientific.sty common/decks_registry.tex $(MAIN_DECK_CONTENT)
+	@mkdir -p $(BUILD)/main $(PDF_DIR)
+	@$(PDFLATEX) -interaction=nonstopmode -output-directory=$(BUILD)/main main.tex > /dev/null
+	@$(PDFLATEX) -interaction=nonstopmode -output-directory=$(BUILD)/main main.tex > $(BUILD)/main/pass2.out
+	@cp $(BUILD)/main/main.pdf $@
+	@echo "[OK] $@"
+	@grep -E "Overfull|Underfull|Warning.*Reference|!" $(BUILD)/main/pass2.out || true
+
+define BUILD_DECK
+$(PDF_DIR)/$(1).pdf: $(1).tex $(dir $(1))content.tex common/style_scientific.sty common/decks_registry.tex
+	@mkdir -p $(BUILD)/$(dir $(1)) $(PDF_DIR)/$(dir $(1))
+	@cd $(dir $(1)) && $(PDFLATEX) -interaction=nonstopmode -output-directory=$(CURDIR)/$(BUILD)/$(dir $(1)) $(notdir $(1)).tex > /dev/null
+	@cd $(dir $(1)) && $(PDFLATEX) -interaction=nonstopmode -output-directory=$(CURDIR)/$(BUILD)/$(dir $(1)) $(notdir $(1)).tex > $(CURDIR)/$(BUILD)/$(dir $(1))pass2.out
+	@cp $(BUILD)/$(1).pdf $$@
+	@echo "[OK] $$@"
+	@grep -E "Overfull|Underfull|Warning.*Reference|!" $(CURDIR)/$(BUILD)/$(dir $(1))pass2.out || true
+endef
+
+$(foreach d,$(DECKS),$(eval $(call BUILD_DECK,$(d))))
+
+check-links: standalone overleaf
+	@$(PYTHON) scripts/check_links.py $(PDF_DIR)
+
+web: standalone
+	@$(PYTHON) scripts/build_web.py decks.json $(PDF_DIR) $(WEB_DIR) $(WEB_DIR)/presentations.html
+
+pages: all
+	@bash scripts/update_gh_pages.sh
+
+clean:
+	rm -rf $(BUILD) $(PDF_DIR) $(WEB_DIR)
+"""
+
+STARTER_OVERVIEW_CONTENT = r"""% ============================================================================
+% 00_overview/content.tex — Level 0 Starter (Format B + 6 Rules)
+% ============================================================================
+
+% --- SLIDE 1 : TITLE ---
+\begin{frame}[plain, label=s0_title]
+  \mainTitleBody{%
+    \begin{scope}[shift={($(current page.east)+(-4.20cm, -0.20cm)$)}, scale=0.84]
+      \draw[black!18, line width=0.35pt] (0,-2.1) grid[step=0.6] (4.2,2.1);
+      \foreach \y in {-1.2, 0.0, 1.2} {
+        \draw[-{Stealth[length=4.5pt]}, black!72, line width=0.85pt] (-0.35, \y) -- (0.30, \y);
+      }
+      \node[font=\footnotesize, color=black!85] at (-0.12, 1.55) {$\mathbf{u}$};
+      \node[font=\footnotesize, color=black!85] at (0.55, 1.82) {$\Omega_1$};
+      \fill[black!7, draw=FocusRed, line width=1.4pt] (2.10, 0.0) circle (1.28cm);
+      \node[font=\small, color=black!90] at (2.10, 0.0) {$\Omega_2$};
+      \coordinate (P) at ({2.10 + 1.28*cos(40)}, {1.28*sin(40)});
+      \draw[-{Stealth[length=4.5pt]}, FocusRed, line width=1.05pt]
+        (P) -- ++({0.58*cos(40)}, {0.58*sin(40)})
+        node[above right=-1pt, font=\scriptsize, color=FocusRed] {$\mathbf{n}$};
+      \node[font=\footnotesize, color=FocusRed] at (3.55, -1.18) {$\Sigma$};
+      \draw[FocusRed!75, line width=0.55pt] (3.32,-1.12) -- ({2.10 + 1.28*cos(-38)}, {1.28*sin(-38)});
+    \end{scope}
+  }
+\end{frame}
+
+% --- SLIDE 2 : GOVERNING EQUATIONS (2-step progressive spotlight + direct click) ---
+\begin{frame}[label=s0_equations]{Governing Equations \& Jump Conditions}
+  \only<1>{\def\opVol{1.0}\def\opSig{1.0}\def\colSig{black!30}\def\lwSig{0.6pt}}
+  \only<2>{\def\opVol{0.22}\def\opSig{1.0}\def\colSig{FocusRed}\def\lwSig{1.25pt}}
+
+  \begin{tikzpicture}[remember picture, overlay]
+    \begin{scope}[shift={($(current page.west)+(0.55cm, -0.25cm)$)}]
+      \begin{scope}[opacity=\opVol]
+        \node[
+          anchor=north west, draw=black!28, line width=0.6pt, fill=white,
+          inner xsep=8pt, inner ysep=6pt, text width=9.40cm, align=left
+        ] (EQ1) at (0.0, 3.45) {%
+          \small
+          \begin{minipage}{7.85cm}
+            $\partial_t(\rho \phi) + \nabla\!\cdot\!\big(\rho\mathbf{u}\phi + \mathbf{j}\big) = \dot{\omega}$
+          \end{minipage}\hfill
+          {\scriptsize\color{black!75} in $\Omega_1$}
+        };
+        \node[
+          draw=black!28, line width=0.6pt, fill=white,
+          inner xsep=8pt, inner ysep=6pt, text width=9.40cm, align=left,
+          below=0.22cm of EQ1.south west, anchor=north west
+        ] (EQ2) {%
+          \small
+          \begin{minipage}{7.85cm}
+            $\partial_t(\varepsilon\rho \phi_2) + \nabla\!\cdot\!\big(\rho\mathbf{u}\phi_2 + \mathbf{j}_2\big) = \dot{\omega}_2$
+          \end{minipage}\hfill
+          {\scriptsize\color{black!75} in $\Omega_2$}
+        };
+      \end{scope}
+
+      \begin{scope}[opacity=\opSig]
+        \node[
+          draw=\colSig, line width=\lwSig, fill=white,
+          inner xsep=8pt, inner ysep=6pt, text width=9.40cm, align=left,
+          below=0.22cm of EQ2.south west, anchor=north west
+        ] (EQS) {%
+          \small
+          \begin{minipage}{7.85cm}
+            $\phi|_\Sigma = \phi_2|_\Sigma = \phi_\Sigma,\qquad (\mathbf{F}_1 - \mathbf{F}_2)\!\cdot\!\mathbf{n} = \dot{\omega}_\Sigma$
+          \end{minipage}\hfill
+          {\scriptsize\color{FocusRed} on $\Sigma$}
+        };
+      \end{scope}
+    \end{scope}
+
+    % Right schematic: interface pillbox
+    \begin{scope}[shift={($(current page.west)+(10.75cm, -0.25cm)$)}]
+      \fill[black!8] (0.0, 1.15) rectangle (2.30, 3.35);
+      \fill[white]   (2.30, 1.15) rectangle (4.60, 3.35);
+      \draw[black!22, line width=0.45pt] (0.0, 1.15) rectangle (4.60, 3.35);
+      \draw[FocusRed, line width=1.7pt] (2.30, 1.15) -- (2.30, 3.35);
+      \draw[black!85, dashed, line width=0.9pt] (1.84, 1.48) rectangle (2.76, 2.82);
+      \draw[-{Stealth[length=4.5pt]}, FocusRed, line width=1.05pt]
+        (2.30, 3.06) -- (3.02, 3.06) node[right=1pt, font=\scriptsize, color=FocusRed] {$\mathbf{n}$};
+      \draw[-{Stealth[length=5pt]}, black!88, line width=1.15pt]
+        (0.34, 2.18) -- (1.76, 2.18) node[midway, above=2pt, font=\scriptsize, color=black!90] {$\mathbf{F}_2\!\cdot\!\mathbf{n}$};
+      \draw[-{Stealth[length=5pt]}, black!88, line width=1.15pt]
+        (2.84, 2.18) -- (4.26, 2.18) node[midway, above=2pt, font=\scriptsize, color=black!90] {$\mathbf{F}_1\!\cdot\!\mathbf{n}$};
+      \fill[FocusRed] (2.30, 2.18) circle (2.3pt);
+      \node[font=\scriptsize, color=FocusRed, fill=white, fill opacity=0.92, text opacity=1, inner sep=1pt] at (2.30, 1.70) {$\dot{\omega}_\Sigma$};
+      \node[font=\scriptsize, color=black!85, anchor=north west] at (0.08, 3.30) {$\Omega_2$};
+      \node[font=\scriptsize, color=black!85, anchor=north east] at (4.52, 3.30) {$\Omega_1$};
+      \node[font=\scriptsize, color=FocusRed, anchor=south] at (2.30, 3.35) {$\Sigma$};
+    \end{scope}
+
+    % Direct click-on-problem hotspot (zero buttons!)
+    \cornerJump{EQS}
+    \linkBox{formulation}{s1_formulation}{EQS}
+  \end{tikzpicture}
+  \slideCite{1: Reference Author et al., Journal (Year)}
+\end{frame}
+
+% --- SLIDE 3 : TWO-SOLVER COUPLING ARCHITECTURE (Rule 3 & 4) ---
+\begin{frame}[label=s0_coupling]{Coupled Solver Architecture}
+  \begin{tikzpicture}[remember picture, overlay]
+    \begin{scope}[shift={($(current page.west)+(0.55cm, -0.30cm)$)}]
+      \node[
+        anchor=north west, draw=Steel, line width=0.9pt, fill=white,
+        inner xsep=7pt, inner ysep=5pt, text width=6.05cm, align=left
+      ] (EQA) at (0.0, 3.45) {%
+        {\scriptsize\bfseries\color{Steel} Sub-Problem A (Scalar Transport)}\\[4pt]
+        {\scriptsize $\partial_t(\rho\phi) + \nabla\!\cdot\!(\rho\mathbf{u}\phi + \mathbf{j}) = \dot{\omega}$}
+      };
+      \node[
+        anchor=north west, draw=Ochre, line width=0.9pt, fill=white,
+        inner xsep=7pt, inner ysep=5pt, text width=6.05cm, align=left
+      ] (EQB) at (0.0, 1.65) {%
+        {\scriptsize\bfseries\color{Ochre} Sub-Problem B (Field / Flow)}\\[4pt]
+        {\scriptsize $\mathbf{A}\mathbf{u} + \mathbf{B}^T p = \mathbf{f},\qquad \mathbf{B}\mathbf{u} + \mathbf{D}p = \mathbf{s}$}
+      };
+    \end{scope}
+
+    \begin{scope}[shift={($(current page.west)+(8.25cm, -0.30cm)$)}]
+      \node[font=\footnotesize, text=black!90] (ST0) at (2.85, 3.35)
+        {$\big(\,\phi^n,\; p^n,\; \mathbf{u}^{(m-1)}\,\big)$};
+      \node[
+        draw=Steel, line width=1.0pt, fill=white, rounded corners=5pt,
+        text width=5.25cm, inner xsep=8pt, inner ysep=7pt, align=center
+      ] (SOLA) at (2.85, 1.95) {%
+        {\footnotesize\bfseries\color{Steel} 1. Implicit Scalar Solver}\\[4pt]
+        {\scriptsize Nonlinear Newton--Krylov step}
+      };
+      \node[font=\footnotesize, text=black!90] (ST1) at (2.85, 0.55)
+        {$\big(\,{\color{FocusRed}\phi^{(m)}},\; p^n,\; \mathbf{u}^{(m-1)}\,\big)$};
+      \node[
+        draw=Ochre, line width=1.0pt, fill=white, rounded corners=5pt,
+        text width=5.25cm, inner xsep=8pt, inner ysep=6pt, align=center
+      ] (SOLB) at (2.85, -1.15) {%
+        {\footnotesize\bfseries\color{Ochre} 2. Coupled Block Solver}\\[4pt]
+        $\displaystyle
+          \begin{pmatrix} \mathbf{A} & \mathbf{B}^T \\ \mathbf{B} & \mathbf{D} \end{pmatrix}
+          \begin{pmatrix} \mathbf{u}^{(m)} \\ p^{(m)} \end{pmatrix}
+          = \begin{pmatrix} \mathbf{f} \\ \mathbf{s} \end{pmatrix}
+        $
+      };
+      \node[font=\footnotesize, text=black!90] (ST2) at (2.85, -2.72)
+        {$\big(\,\phi^{(m)},\; {\color{FocusRed}p^{(m)},\; \mathbf{u}^{(m)}}\,\big)$};
+
+      \draw[-{Stealth[length=5pt]}, black!80, line width=0.9pt] (ST0.south) -- (SOLA.north);
+      \draw[-{Stealth[length=5pt]}, black!80, line width=0.9pt] (SOLA.south) -- (ST1.north);
+      \draw[-{Stealth[length=5pt]}, black!80, line width=0.9pt] (ST1.south) -- (SOLB.north);
+      \draw[-{Stealth[length=5pt]}, black!80, line width=0.9pt] (SOLB.south) -- (ST2.north);
+      \draw[-{Stealth[length=5.5pt]}, FocusRed, line width=1.15pt]
+        (ST2.east) -- (6.45, -2.72) -- (6.45, 3.35) -- (ST0.east);
+      \node[rotate=-90, font=\scriptsize, color=FocusRed, fill=white, inner sep=2pt]
+        at (6.45, 0.30) {{\bfseries Fixed-point loop} ($m = 1, 2$)};
+    \end{scope}
+
+    \draw[-{Stealth[length=5.5pt]}, Steel, line width=1.05pt] (EQA.east) to[out=-8, in=180] (SOLA.west);
+    \draw[-{Stealth[length=5.5pt]}, Ochre, line width=1.05pt] (EQB.east) to[out=-25, in=175] (SOLB.west);
+
+    % Direct click hotspots
+    \cornerJump{SOLA}
+    \linkBox{formulation}{s1_formulation}{SOLA}
+    \cornerJump{SOLB}
+    \linkBox{coupling}{s1_coupling}{SOLB}
+  \end{tikzpicture}
+\end{frame}
+"""
+
+STARTER_COUPLING_CONTENT = r"""% ============================================================================
+% 01_coupling/content.tex — Level 1 Companion Deck (links deeper to Level 2)
+% ============================================================================
+\begin{frame}[label=s1_coupling]{Coupled Block Formulation}
+                                  {\returnLink{overview}{s0_coupling}}
+  \begin{tikzpicture}[remember picture, overlay]
+    \node[
+      anchor=north west, draw=black!28, line width=0.6pt, fill=white,
+      inner xsep=10pt, inner ysep=8pt, text width=7.2cm, align=left
+    ] (BLK) at ([xshift=0.65cm, yshift=-1.45cm]current page.north west) {%
+      {\small\rmfamily\bfseries\color{black!95} Saddle-Point Block System}\\[8pt]
+      $\displaystyle
+        \begin{pmatrix} \mathbf{A} & \mathbf{B}^T \\ \mathbf{B} & \mathbf{D} \end{pmatrix}
+        \begin{pmatrix} \mathbf{u}^{(m)} \\ p^{(m)} \end{pmatrix}
+        = \begin{pmatrix} \mathbf{f} \\ \mathbf{s} \end{pmatrix}
+      $\\[8pt]
+      {\scriptsize Schur complement: $\mathbf{S} = \mathbf{D} - \mathbf{B}\mathbf{A}^{-1}\mathbf{B}^T$}
+    };
+
+    % Direct click into Level 2 derivation
+    \cornerJump{BLK}
+    \linkBox{derivation}{s2_derivation}{BLK}
+  \end{tikzpicture}
+\end{frame}
+"""
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Scaffold a multi-level scientific Beamer presentation.")
+    parser.add_argument("--out", required=True, help="Target directory to create.")
+    parser.add_argument("--config", help="Optional path to custom decks.json manifest.")
+    parser.add_argument("--logos", help="Optional directory of logo PNGs to copy into <out>/common/logos/.")
+    args = parser.parse_args()
+
+    skill_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    out = os.path.abspath(args.out)
+    os.makedirs(out, exist_ok=True)
+
+    if args.config:
+        with open(args.config, "r", encoding="utf-8") as f:
+            manifest = json.load(f)
+    else:
+        manifest = DEFAULT_MANIFEST
+
+    with open(os.path.join(out, "decks.json"), "w", encoding="utf-8") as f:
+        json.dump(manifest, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+
+    # Copy theme & scripts
+    os.makedirs(os.path.join(out, "common"), exist_ok=True)
+    shutil.copy2(
+        os.path.join(skill_root, "resources", "style_scientific.sty"),
+        os.path.join(out, "common", "style_scientific.sty"),
+    )
+
+    if args.logos and os.path.isdir(args.logos):
+        dst_logos = os.path.join(out, "common", "logos")
+        os.makedirs(dst_logos, exist_ok=True)
+        for fn in os.listdir(args.logos):
+            if fn.lower().endswith((".png", ".jpg", ".jpeg", ".pdf")):
+                shutil.copy2(os.path.join(args.logos, fn), os.path.join(dst_logos, fn))
+
+    scripts_dst = os.path.join(out, "scripts")
+    os.makedirs(scripts_dst, exist_ok=True)
+    for sc in ("sync_decks.py", "check_links.py", "build_web.py", "update_gh_pages.sh"):
+        dst = os.path.join(scripts_dst, sc)
+        shutil.copy2(os.path.join(skill_root, "scripts", sc), dst)
+        st = os.stat(dst)
+        os.chmod(dst, st.st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+
+    # Copy charter reference for collaborators
+    shutil.copy2(
+        os.path.join(skill_root, "references", "charter_rules.md"),
+        os.path.join(out, "CHARTER.md"),
+    )
+
+    # Write Makefile & lightweight main.tex
+    with open(os.path.join(out, "Makefile"), "w", encoding="utf-8") as f:
+        f.write(MAKEFILE_TEMPLATE)
+
+    main_deck = manifest["decks"][0]
+    main_title = main_deck.get("title_tex") or manifest.get("title", "Scientific Presentation")
+    main_sub = main_deck.get("subtitle_tex") or manifest.get("subtitle", "")
+    main_tex = "\n".join([
+        r"\documentclass[aspectratio=169, 10pt]{beamer}",
+        r"\usepackage{common/style_scientific}",
+        f"\\setStandaloneDeck{{{main_deck['id']}}}{{.}}",
+        "",
+        f"\\title{{{main_title}}}",
+        f"\\subtitle{{{main_sub}}}",
+        f"\\author{{{manifest.get('author', 'Author Name')}}}",
+        f"\\date{{{manifest.get('date', '')}}}",
+        "",
+        r"\begin{document}",
+        f"\\input{{{main_deck['dir']}/content.tex}}",
+        r"\end{document}",
+        "",
+    ])
+    with open(os.path.join(out, "main.tex"), "w", encoding="utf-8") as f:
+        f.write(main_tex)
+
+    # Write .gitignore
+    with open(os.path.join(out, ".gitignore"), "w", encoding="utf-8") as f:
+        f.write("build/\npdf/\nweb/\n*.aux\n*.log\n*.nav\n*.out\n*.snm\n*.toc\n")
+
+    # Pre-populate rich starter slides when using the built-in default manifest
+    if not args.config:
+        os.makedirs(os.path.join(out, "00_overview"), exist_ok=True)
+        with open(os.path.join(out, "00_overview", "content.tex"), "w", encoding="utf-8") as f:
+            f.write(STARTER_OVERVIEW_CONTENT)
+        os.makedirs(os.path.join(out, "01_coupling"), exist_ok=True)
+        with open(os.path.join(out, "01_coupling", "content.tex"), "w", encoding="utf-8") as f:
+            f.write(STARTER_COUPLING_CONTENT)
+
+    # Run sync_decks.py to generate common/decks_registry.tex, decks.mk, and remaining wrappers
+    subprocess.run([sys.executable, os.path.join(scripts_dst, "sync_decks.py"), out], check=True)
+    print(f"[DONE] Scaffolded multi-level presentation in {out}")
+    print("       Next steps:")
+    print(f"         cd {out}")
+    print("         make all")
+
+
+if __name__ == "__main__":
+    main()

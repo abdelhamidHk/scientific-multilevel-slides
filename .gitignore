@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.DS_Store
+build/
+pdf/
+web/
+*.aux
+*.log
+*.nav
+*.out
+*.snm
+*.toc

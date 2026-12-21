@@ -1,0 +1,280 @@
+% ============================================================================
+% style_scientific.sty — Generic Format B (Single White Bar) Multi-Level Theme
+%   - Driven dynamically by common/decks_registry.tex (generated from decks.json)
+%   - Works with 0, 1, 2, or N configurable institutional logos
+%   - Zero "Level 0 / Level 1" chrome on slides:
+%       * \linkBox{deck}{label}{tikzNode} + \cornerJump{tikzNode} (direct click)
+%       * \returnLink{deck}{label} (discreet return icon beside slide number)
+%   - Strict ISO serif math (\usefonttheme[onlymath]{serif}) + semantic palette
+% ============================================================================
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{style_scientific}[2026/12/21 Generic Format B multi-level scientific theme]
+
+% --- Encoding & typography ---
+\RequirePackage[utf8]{inputenc}
+\RequirePackage[T1]{fontenc}
+\RequirePackage{lmodern}
+\RequirePackage{microtype}
+\RequirePackage{graphicx}
+
+% --- Independent numbering in single-file mode ---
+\RequirePackage{appendixnumberbeamer}
+
+% --- Mathematics & tables ---
+\RequirePackage{amsmath, amssymb}
+\RequirePackage{booktabs}
+\RequirePackage{array}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+
+% --- TikZ ---
+\RequirePackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, calc, shapes.geometric, patterns, backgrounds, fit}
+
+% --- Strict semantic palette (90% black/gray + single FocusRed; Blue/Orange for 2-solver coupling only) ---
+\definecolor{Navy}{HTML}{142334}
+\definecolor{Steel}{HTML}{1E5693}       % Sub-problem A (2-solver coupling diagram only)
+\definecolor{Ochre}{HTML}{C25E12}       % Sub-problem B (2-solver coupling diagram only)
+\definecolor{FocusRed}{HTML}{C81818}    % Sole active spotlight / key interface / updated state
+\definecolor{Slate}{HTML}{5A6775}
+\definecolor{LightRule}{HTML}{D4DAE2}
+\definecolor{DimText}{HTML}{A8B0BA}
+
+% --- Clean Beamer configuration ---
+\usetheme{default}
+\useinnertheme{circles}
+\usefonttheme[onlymath]{serif}
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=0.65cm, text margin right=0.65cm}
+
+% --- Colors & fonts ---
+\setbeamercolor{normal text}{fg=black!92, bg=white}
+\setbeamercolor{structure}{fg=Navy}
+\setbeamercolor{alerted text}{fg=FocusRed}
+\setbeamercolor{item}{fg=black!80}
+\setbeamercolor{subitem}{fg=Slate}
+\setbeamercolor{frametitle}{fg=black!95, bg=white}
+\setbeamercolor{framesubtitle}{fg=Slate}
+
+\setbeamerfont{title}{family=\rmfamily, size=\LARGE, series=\bfseries}
+\setbeamerfont{subtitle}{size=\normalsize, series=\mdseries}
+\setbeamerfont{frametitle}{family=\rmfamily, size=\large, series=\bfseries}
+\setbeamerfont{framesubtitle}{size=\scriptsize, series=\mdseries}
+\setbeamerfont{footline}{size=\scriptsize}
+
+% --- Hybrid single-file / multi-PDF link engine ---
+\newif\ifstandaloneDeck
+\standaloneDeckfalse
+\newcommand{\currentDeck}{main}
+\newcommand{\deckRoot}{.}
+
+\makeatletter
+% Register a deck path relative to repository root: \registerDeck{id}{dir/file.pdf}
+\newcommand{\registerDeck}[2]{\@namedef{sci@path@#1}{#2}}
+
+% Activate standalone multi-PDF mode: \setStandaloneDeck{deckId}{relativeRoot}
+\newcommand{\setStandaloneDeck}[2]{%
+  \standaloneDecktrue%
+  \renewcommand{\currentDeck}{#1}%
+  \renewcommand{\deckRoot}{#2}%
+}
+
+% Emit native PDF GoToR link when target is another standalone PDF, else internal \hyperlink
+\newcommand{\sci@gotor}[3]{\hyper@linkfile{#3}{#1}{#2}}
+\newcommand{\deckLink}[3]{% #1=targetDeck, #2=targetLabel, #3=clickableContent
+  \ifstandaloneDeck%
+    \edef\sci@tgt{#1}%
+    \edef\sci@cur{\currentDeck}%
+    \ifx\sci@tgt\sci@cur%
+      \hyperlink{#2}{#3}%
+    \else%
+      \edef\sci@file{\deckRoot/\@nameuse{sci@path@#1}}%
+      \expandafter\sci@gotor\expandafter{\sci@file}{#2}{#3}%
+    \fi%
+  \else%
+    \hyperlink{#2}{#3}%
+  \fi%
+}
+
+% Resolve repository root automatically across arbitrary folder depths (0, 1, 2, 3)
+\IfFileExists{common/decks_registry.tex}{%
+  \def\sci@root{.}%
+}{%
+  \IfFileExists{../common/decks_registry.tex}{%
+    \def\sci@root{..}%
+  }{%
+    \IfFileExists{../../common/decks_registry.tex}{%
+      \def\sci@root{../..}%
+    }{%
+      \def\sci@root{../../..}%
+    }%
+  }%
+}
+\newcommand{\sciAsset}[1]{\sci@root/#1}
+
+% Configurable institutional logo slots (populated by common/decks_registry.tex or empty by default)
+\newcommand{\sci@leftBannerLogos}{}
+\newcommand{\sci@leftTitleLogos}{}
+\newcommand{\sci@rightLogo}{}
+
+\newcommand{\setLeftBannerLogos}[1]{\renewcommand{\sci@leftBannerLogos}{#1}}
+\newcommand{\setLeftTitleLogos}[1]{\renewcommand{\sci@leftTitleLogos}{#1}}
+\newcommand{\setRightLogo}[1]{\renewcommand{\sci@rightLogo}{#1}}
+
+% Load auto-generated deck registry & logo configuration if present
+\IfFileExists{\sci@root/common/decks_registry.tex}{%
+  \input{\sci@root/common/decks_registry.tex}%
+}{}
+
+% --- FORMAT B HEADER: Single pure-white line (Left logos | Centered Title | Right logo) ---
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip%
+  \begin{tikzpicture}[remember picture, overlay]
+    \ifx\sci@leftBannerLogos\@empty\else
+      \node[anchor=west, inner sep=0pt]
+        at ([xshift=0.38cm, yshift=-0.42cm]current page.north west) {\sci@leftBannerLogos};
+    \fi
+    \node[anchor=center, text=black!95, font=\rmfamily\large\bfseries]
+      at ([yshift=-0.42cm]current page.north) {\insertframetitle};
+    \ifx\sci@rightLogo\@empty\else
+      \node[anchor=east, inner sep=0pt]
+        at ([xshift=-0.38cm, yshift=-0.42cm]current page.north east) {\sci@rightLogo};
+    \fi
+    \draw[LightRule, line width=0.55pt]
+      ([yshift=-0.84cm]current page.north west) -- ([yshift=-0.84cm]current page.north east);
+    % Discreet clickable return icon beside bottom-right slide number (companion decks only)
+    \ifx\insertframesubtitle\@empty\else
+      \node[anchor=south east, inner sep=0pt]
+        at ([xshift=-1.04cm, yshift=0.14cm]current page.south east) {\insertframesubtitle};
+    \fi
+  \end{tikzpicture}%
+  \vspace{0.82cm}%
+}
+
+% --- FORMAT B FOOTER: Citation rule bottom-left | Bold slide number bottom-right ---
+\setbeamertemplate{footline}{%
+  \begin{tikzpicture}[remember picture, overlay]
+    \draw[black!50, line width=0.45pt]
+      ([xshift=0.55cm, yshift=0.40cm]current page.south west) --
+      ([xshift=7.80cm, yshift=0.40cm]current page.south west);
+    \node[anchor=south east, inner sep=0pt]
+      at ([xshift=-0.50cm, yshift=0.12cm]current page.south east)
+      {\normalsize\rmfamily\bfseries\color{black!92}\insertframenumber};
+  \end{tikzpicture}%
+  \vspace{0.42cm}%
+}
+
+% --- Numbered academic citations bottom-left ---
+\newcommand{\slideCite}[1]{%
+  \begin{tikzpicture}[remember picture, overlay]
+    \node[anchor=north west, inner sep=0pt, font=\tiny\itshape, text=black!76]
+      at ([xshift=0.55cm, yshift=0.36cm]current page.south west) {#1};
+  \end{tikzpicture}%
+}
+
+% Discreet citation superscript
+\newcommand{\crefnum}[1]{\textsuperscript{\color{black!60}\scriptsize\bfseries #1}}
+
+% --- Direct Click-on-Problem Navigation (ZERO "Level 0 / Level 1" buttons!) ---
+% Tiny 1.5 mm northeast jump chevron (always neutral soft gray)
+\newcommand{\jumpGlyph}{%
+  \tikz[baseline=-0.1ex, scale=0.62]{%
+    \draw[black!32, line width=0.55pt, line cap=round, line join=round]
+      (0,0) -- (0.19,0.19)
+      (0.06,0.19) -- (0.19,0.19) -- (0.19,0.06);
+  }%
+}
+
+% Place tiny jump chevron inside top-right corner of a clickable TikZ node
+\newcommand{\cornerJump}[1]{%
+  \node[anchor=north east, inner sep=2.2pt] at (#1.north east) {\jumpGlyph};%
+}
+
+% Make an ENTIRE TikZ node directly clickable to jump into a companion deck
+% Always invoke OUTSIDE scaled scopes (at end of tikzpicture)
+\newcommand{\linkBox}[3]{% #1=targetDeck, #2=targetLabel, #3=nodeName
+  \path let \p1 = (#3.south west), \p2 = (#3.north east),
+            \n1 = {\x2-\x1}, \n2 = {\y2-\y1} in
+    node[anchor=center, inner sep=0pt] at (#3.center) {%
+      \deckLink{#1}{#2}{\phantom{\rule{\n1}{\n2}}}%
+    };%
+}
+
+% Discreet clickable return icon beside slide number (companion decks)
+\newcommand{\returnIcon}{%
+  \tikz[baseline=-0.4ex]{%
+    \node[draw=black!45, fill=white, rounded corners=2pt, inner xsep=3.8pt, inner ysep=1.2pt,
+          text=black!75, font=\scriptsize\bfseries] {$\hookleftarrow$};%
+  }%
+}
+\newcommand{\returnLink}[2]{\deckLink{#1}{#2}{\returnIcon}}
+
+% --- Format B Standalone Title Slide Body ---
+% Main deck:      \mainTitleBody{<optional right-side TikZ artwork>}
+% Companion deck: \companionTitleBody{parentDeck}{parentLabel}
+\newcommand{\mainTitleBody}[1]{%
+  \begin{tikzpicture}[remember picture, overlay]
+    \ifx\sci@rightLogo\@empty\else
+      \node[anchor=east, inner sep=0pt]
+        at ([xshift=-0.55cm, yshift=-0.52cm]current page.north east) {\sci@rightLogo};
+    \fi
+    \draw[LightRule, line width=0.5pt]
+      ([yshift=-0.98cm]current page.north west) -- ([yshift=-0.98cm]current page.north east);
+    \ifx\sci@leftTitleLogos\@empty\else
+      \node[anchor=south west, inner sep=0pt]
+        at ([xshift=0.60cm, yshift=0.42cm]current page.south west) {\sci@leftTitleLogos};
+    \fi
+    \node[anchor=north west, inner sep=0pt, text width=9.4cm, align=left]
+      at ([xshift=0.65cm, yshift=-1.85cm]current page.north west) {%
+        \raggedright%
+        {\Large\rmfamily\bfseries\color{black!95}\inserttitle\par}%
+        \vspace{0.30cm}%
+        {\normalsize\color{black!62}\insertsubtitle\par}%
+        \vspace{0.48cm}%
+        \begin{tikzpicture}%
+          \draw[FocusRed, line width=1.3pt] (0,0) -- (2.4cm,0);%
+          \draw[LightRule, line width=0.55pt] (2.4cm,0) -- (7.4cm,0);%
+        \end{tikzpicture}\par%
+        \vspace{0.36cm}%
+        {\normalsize\bfseries\color{black!92}\insertauthor\par}%
+        \vspace{0.08cm}%
+        {\footnotesize\color{black!60}\insertdate\par}%
+      };
+    #1
+  \end{tikzpicture}%
+}
+
+\newcommand{\companionTitleBody}[2]{%
+  \begin{tikzpicture}[remember picture, overlay]
+    \ifx\sci@rightLogo\@empty\else
+      \node[anchor=east, inner sep=0pt]
+        at ([xshift=-0.55cm, yshift=-0.52cm]current page.north east) {\sci@rightLogo};
+    \fi
+    \draw[LightRule, line width=0.5pt]
+      ([yshift=-0.96cm]current page.north west) -- ([yshift=-0.96cm]current page.north east);
+    \ifx\sci@leftTitleLogos\@empty\else
+      \node[anchor=south west, inner sep=0pt]
+        at ([xshift=0.60cm, yshift=0.40cm]current page.south west) {\sci@leftTitleLogos};
+    \fi
+    \node[anchor=north west, inner sep=0pt, text width=13.5cm, align=left]
+      at ([xshift=0.65cm, yshift=-1.95cm]current page.north west) {%
+        \raggedright%
+        {\Large\rmfamily\bfseries\color{black!95}\inserttitle\par}%
+        \vspace{0.26cm}%
+        {\normalsize\color{Slate}\insertsubtitle\par}%
+        \vspace{0.44cm}%
+        \begin{tikzpicture}%
+          \draw[FocusRed, line width=1.25pt] (0,0) -- (2.5cm,0);%
+          \draw[LightRule, line width=0.5pt] (2.5cm,0) -- (8.8cm,0);%
+        \end{tikzpicture}\par%
+        \vspace{0.34cm}%
+        {\normalsize\bfseries\color{black!90}\insertauthor\par}%
+        \vspace{0.08cm}%
+        {\footnotesize\color{Slate}\insertdate\par}%
+      };
+    \node[anchor=south east, inner sep=0pt]
+      at ([xshift=-0.55cm, yshift=0.40cm]current page.south east)
+      {\returnLink{#1}{#2}};
+  \end{tikzpicture}%
+}
+\makeatother
