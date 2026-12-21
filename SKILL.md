@@ -57,9 +57,11 @@ Or pass a custom manifest:
 python3 <skill_dir>/scripts/init_presentation.py --out <target_dir> --config path/to/decks.json
 ```
 
-This creates `decks.json`, `common/style_scientific.sty`, `common/decks_registry.tex`,
-`Makefile`, `decks.mk`, `main.tex`, all standalone deck folders, and `scripts/`
-(`sync_decks.py`, `check_links.py`, `build_web.py`, `update_gh_pages.sh`).
+This creates `decks.json`, `CHARTER.md`, `common/style_scientific.sty`,
+`common/decks_registry.tex`, `Makefile`, `decks.mk`, `main.tex`, all standalone
+deck folders, `tracking/` (`00_RESUME.md`, `01_scoping.md`, `02_progress.md`,
+`03_decisions.md`), and `scripts/` (`sync_decks.py`, `check_links.py`,
+`build_web.py`, `update_gh_pages.sh`).
 
 ### 3. Add or Rename Decks
 Edit `decks.json` and regenerate the LaTeX registry and Makefile rules:
@@ -94,7 +96,19 @@ Before presenting slides to the user, verify ALL four checks:
 3. **Visual inspection**: render modified PDFs to PNG (`pdftoppm -png -r 140`) and inspect rendered images to catch line wraps, overlaps, or bold scalars.
 4. **Charter audit**: verify color restraint, ISO scalar/vector typography, and zero code jargon.
 
-### 6. Publish to GitHub Pages (Optional)
+### 6. Maintain Session Continuity (`tracking/`)
+Every scaffolded project includes a `tracking/` folder so long-running slide
+iterations survive `/clear` or fresh conversations with zero lost context:
+- `tracking/00_RESUME.md` — 1-line resume prompt, key paths, and build commands.
+- `tracking/01_scoping.md` — locked charter rules, unified ISO 80000-2 notation table, and deck map.
+- `tracking/02_progress.md` — deck-by-deck and slide-by-slide status tracker.
+- `tracking/03_decisions.md` — chronological decision log, rejected patterns, and LaTeX/TikZ guardrails.
+
+At the start of a resumed session, read `tracking/*.md` first. After completing
+any slide batch or design decision, update `tracking/02_progress.md` and
+`tracking/03_decisions.md` before committing.
+
+### 7. Publish to GitHub Pages (Optional)
 To publish a 1-link browser version on GitHub Pages (`gh-pages` orphan branch):
 
 ```bash

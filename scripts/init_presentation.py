@@ -415,12 +415,191 @@ def main():
         with open(os.path.join(out, "01_coupling", "content.tex"), "w", encoding="utf-8") as f:
             f.write(STARTER_COUPLING_CONTENT)
 
+    # Generate persistent session-tracking sheets in tracking/
+    write_tracking_sheets(out, manifest)
+
     # Run sync_decks.py to generate common/decks_registry.tex, decks.mk, and remaining wrappers
     subprocess.run([sys.executable, os.path.join(scripts_dst, "sync_decks.py"), out], check=True)
     print(f"[DONE] Scaffolded multi-level presentation in {out}")
     print("       Next steps:")
     print(f"         cd {out}")
     print("         make all")
+
+
+def write_tracking_sheets(out_dir, manifest):
+    """Create persistent session-handoff, scoping, progress, and decision sheets."""
+    tracking_dir = os.path.join(out_dir, "tracking")
+    os.makedirs(tracking_dir, exist_ok=True)
+
+    title = manifest.get("title", "Scientific Presentation")
+    subtitle = manifest.get("subtitle", "")
+    author = manifest.get("author", "Author Name")
+    decks = manifest.get("decks", [])
+
+    # 00_RESUME.md
+    resume_md = f"""# Session Resume Guide (Safe `/clear` Handoff)
+
+> **Prompt to paste at the start of any fresh session:**
+> *"Read all files in `tracking/` (`00_RESUME.md`, `01_scoping.md`, `02_progress.md`, `03_decisions.md`) and `CHARTER.md` before making any edits, then let us continue slide by slide."*
+
+---
+
+## Project Overview
+
+| Field | Value |
+|---|---|
+| **Title** | {title} |
+| **Subtitle** | {subtitle} |
+| **Author** | {author} |
+| **Decks** | {len(decks)} modular decks configured in `decks.json` |
+| **Design Charter** | Format B (*Single White Bar*) + 6 fixed rules (`CHARTER.md`) |
+
+---
+
+## Build, Verification & Publishing Commands
+
+```bash
+make sync         # Regenerate common/decks_registry.tex & decks.mk after editing decks.json
+make all          # Compile all standalone PDFs + main.pdf + verify 100% GoToR links + build web/
+make pages        # Run make all + update local orphan gh-pages branch
+git push origin main gh-pages   # Publish sources + 1-link GitHub Pages viewer
+```
+
+## Mandatory Resume Protocol
+1. Read `tracking/01_scoping.md` and `tracking/03_decisions.md` before editing any slide (never re-introduce rejected layout choices).
+2. Iterate **slide by slide** with visual verification (`pdftoppm -png -r 140`) and zero LaTeX warnings.
+3. After each completed batch of slides, update `tracking/02_progress.md` and `tracking/03_decisions.md` before committing.
+"""
+
+    # 01_scoping.md
+    deck_rows = []
+    for d in decks:
+        lvl = d.get("level", 0)
+        parent = d.get("parent_deck", "—")
+        entry = d.get("entry_label", "s0_title" if lvl == 0 else "—")
+        deck_rows.append(
+            f"| `{d['id']}` | {lvl} | `{d['dir']}/` | {d.get('title', d['id'])} | `{parent}` | `{entry}` |"
+        )
+    deck_table = "\n".join(deck_rows)
+
+    scoping_md = f"""# Scoping Sheet — Charter, Notation & Deck Map
+
+## 1. Visual Standard (Locked)
+- **Layout**: Format B (*Single White Bar* — white header bar, hairline rule, centered bold *serif* title, optional left/right institutional logos configured in `decks.json`).
+- **Navigation**: Direct click-on-problem drill-down via `\\linkBox{{deck}}{{label}}{{node}}` + subtle `1.5 mm` gray `↗` corner chevron (`\\cornerJump{{node}}`). Companion decks return via the discreet `↩` icon beside the slide number (`\\returnLink{{parentDeck}}{{parentLabel}}`). **Never** print `Level 0` / `Level 1` labels or text buttons on slides.
+- **Six Rules**:
+  1. Conciseness ($\\le 30\\text{{--}}40$ words/slide, large *serif* math, zero grey prose cards).
+  2. Progressive spotlight (fixed anchor across 2–3 overlays, inactive context `opacity=0.22`, single focus in `#C81818`).
+  3. Direct visual coupling flows (equations $\\to$ curved arrows $\\to$ solver blocks $\\to$ state loop + block matrix).
+  4. Color restraint (90% black & neutral gray + single focus red `#C81818`; blue/orange allowed **only** on a two-solver coupling diagram).
+  5. Minimal unified notation & ISO 80000-2 (**scalars always italic, never bold**; **vectors always upright bold `\\mathbf{{...}}`, never italic**).
+  6. 100% scientific English & literature-only terminology (zero source-code identifiers).
+
+---
+
+## 2. Unified Notation Registry (ISO 80000-2)
+
+*Fill and lock every physical symbol used across all levels so notation never drifts between decks.*
+
+| Quantity | Symbol (LaTeX) | Type | Notes |
+|---|---|---|---|
+| Density | `$\\rho$` | Scalar (italic) | Fluid / phase density |
+| Velocity field | `$\\mathbf{{u}}$` | Vector (upright bold) | Never italic |
+| Pressure | `$p$` | Scalar (italic) | — |
+| Transported scalar | `$\\phi$` | Scalar (italic) | Generic conserved quantity |
+| Diffusive flux | `$\\mathbf{{j}}$` | Vector (upright bold) | — |
+| Unit outward normal | `$\\mathbf{{n}}$` | Vector (upright bold) | Oriented from $\\Omega_2$ to $\\Omega_1$ |
+| Interface | `$\\Sigma$` | Domain / set (upright) | Separating $\\Omega_1$ and $\\Omega_2$ |
+
+---
+
+## 3. Multi-Level Deck Hierarchy (`decks.json`)
+
+| Deck ID | Level | Directory | Title | Parent Deck | Entry Label |
+|---|---|---|---|---|---|
+{deck_table}
+"""
+
+    # 02_progress.md
+    prog_rows = []
+    for d in decks:
+        lvl = d.get("level", 0)
+        status = "Starter ready — ready for slide-by-slide authoring" if lvl == 0 else "Scaffolded — pending content"
+        prog_rows.append(
+            f"| `{d['dir']}` | {lvl} | Pending | Pending | {status} |"
+        )
+    prog_table = "\n".join(prog_rows)
+
+    progress_md = f"""# Progress Tracker — Deck & Slide Status
+
+## Global Deck Status
+
+| Deck | Level | Charter & Format B | Verified (`make all` + PNG) | Status & Next Action |
+|---|---|---|---|---|
+{prog_table}
+
+---
+
+## Slide-by-Slide Log (Level 0)
+
+| Slide | Label | Overlays | Clickable Hotspots (`\\linkBox`) | Status |
+|---|---|---|---|---|
+| 1 | `s0_title` | 1 | — | Starter generated |
+| 2 | `s0_equations` | 2 | `EQS` $\\to$ `formulation` | Starter generated |
+| 3 | `s0_coupling` | 1 | `SOLA` $\\to$ `formulation`, `SOLB` $\\to$ `coupling` | Starter generated |
+
+---
+
+## Immediate Next Steps
+- [ ] Populate the notation table in `tracking/01_scoping.md`.
+- [ ] Customize `decks.json` metadata, logos, and deck hierarchy (`make sync`).
+- [ ] Author and visually verify Level 0 slides one by one (`make all`).
+- [ ] Author companion Level 1 and Level 2 decks and record milestones below.
+"""
+
+    # 03_decisions.md
+    decisions_md = """# Decision Log & Technical Guardrails
+
+*Record every settled design, notation, or methodological choice here so future sessions never revert it.*
+
+---
+
+## 1. Settled Decisions
+
+| Date | Decision | Rationale |
+|---|---|---|
+| Initial | Locked Format B (*Single White Bar*) + 6 scientific design rules | Clean conference aesthetic, maximal whitespace, visual consistency across all levels |
+| Initial | Direct click-on-problem drill-down (`\\linkBox` + `1.5 mm` `↗` chevron + `↩` return) | Removes slide UI clutter while keeping instant multi-level navigation in PDF and browser |
+| Initial | Standalone per-deck PDFs + `web/index.html` + single-file `web/presentations.html` | Fast compilation, 100% link verification via `mutool`, 1-link GitHub Pages & offline sharing |
+
+---
+
+## 2. Rejected Patterns (Do Not Re-Introduce)
+- Printing `Level 0` / `Level 1` badges or text navigation buttons on slides.
+- Grey prose bullet boxes or `\\card` paragraphs exceeding 30–40 words per slide.
+- Source-code variable names, internal solver flags, or informal phrasing on slides.
+- Bold scalar symbols or italicized vector symbols (violates ISO 80000-2).
+
+---
+
+## 3. Verified LaTeX / TikZ Guardrails
+- Never embed `\\alt<...>` inside TikZ key options (`opacity=`, `draw=`, `line width=`); define plain macros (`\\only<k>{\\def\\opA{...}}`) at the top of the frame.
+- Place `anchor=north west` **after** `below=... of NODE.south west` when chaining nodes vertically.
+- Place `\\linkBox{deck}{label}{node}` **outside** scaled TikZ scopes so PDF link rectangles match exact page coordinates.
+- Wrap multi-line TikZ title nodes in `\\raggedright` to prevent `Underfull \\hbox` warnings.
+"""
+
+    files = {
+        "00_RESUME.md": resume_md,
+        "01_scoping.md": scoping_md,
+        "02_progress.md": progress_md,
+        "03_decisions.md": decisions_md,
+    }
+    for fname, content in files.items():
+        path = os.path.join(tracking_dir, fname)
+        if not os.path.exists(path):
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(content)
 
 
 if __name__ == "__main__":

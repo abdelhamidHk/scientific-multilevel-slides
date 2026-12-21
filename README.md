@@ -26,6 +26,7 @@ Present a clean, uncluttered conference talk at **Level 0**, and whenever an aud
   5. **Minimal unified notation & ISO 80000-2 typography** (scalars always italic and never bold; vectors always upright bold `\mathbf{...}` and never italic).
   6. **100% scientific English & literature-only terminology** (zero source-code variable names or internal flags).
 - **Zero-config or custom institutional logos**: clean *Single White Bar* header works with `0`, `1`, `2`, or more custom PNG logos configured in `decks.json`.
+- **Built-in session tracking (`tracking/`)**: every scaffolded project includes structured Markdown sheets (`00_RESUME.md`, `01_scoping.md`, `02_progress.md`, `03_decisions.md`) to lock notation, track slide-by-slide progress, record design decisions, and cleanly resume after clearing an AI session.
 
 ---
 
@@ -194,7 +195,15 @@ This automatically:
 2. Runs `scripts/check_links.py` to verify **100%** of cross-PDF `/GoToR` links and named destinations.
 3. Generates `web/index.html` (folder vector SVGs) and `web/presentations.html` (1-file offline viewer).
 
-### 4. Publish Online or Share Offline
+### 4. Track Progress Across Sessions (`tracking/`)
+
+Each scaffolded repository includes a `tracking/` folder so you can clear your AI chat context anytime and resume cleanly:
+- `tracking/00_RESUME.md`: ready-to-paste handoff prompt and build commands.
+- `tracking/01_scoping.md`: locked design rules, unified ISO 80000-2 notation registry, and multi-level deck map.
+- `tracking/02_progress.md`: slide-by-slide verification status across all decks.
+- `tracking/03_decisions.md`: settled choices, rejected patterns, and verified LaTeX/TikZ guardrails.
+
+### 5. Publish Online or Share Offline
 
 - **Offline (email / USB)**: send `web/presentations.html` — opens directly in Firefox, Chrome, or Safari with full vector sharpness and interactive click-to-drill-down.
 - **1-link GitHub Pages**:
