@@ -7,6 +7,8 @@
 #   make bundle          pdf/main.pdf: every deck in one PDF, internal links
 #   make check           link + deck-tree check, then charter lint (fails on errors)
 #   make png [DECK=id]   PNG per slide + contact sheet in png/<id>/ for visual review
+#   make margins [DECK=id]    free margins of every slide, in cm
+#   make fill SLIDE=label    make a slide fill its width (then make all)
 #   make web             web/index.html + single-file web/presentations.html
 #   make pages           all + update local orphan gh-pages branch
 #   make clean           remove build/, pdf/, web/, png/
@@ -27,7 +29,7 @@ include decks.mk
 STANDALONE_PDFS := $(addprefix $(PDF_DIR)/,$(addsuffix .pdf,$(DECKS)))
 THEME := common/style_scientific.sty common/decks_registry.tex
 
-.PHONY: doctor sync all standalone bundle overleaf check check-links lint png web pages clean
+.PHONY: doctor sync all standalone bundle overleaf check check-links lint png margins fill web pages clean
 
 .toolchain.mk:
 	@$(PYTHON) scripts/doctor.py --write $@
@@ -72,6 +74,12 @@ lint: standalone
 
 png: standalone
 	@$(PYTHON) scripts/render_png.py $(DECK)
+
+margins: standalone
+	@$(PYTHON) scripts/fill_width.py --report $(DECK)
+
+fill: standalone
+	@$(PYTHON) scripts/fill_width.py $(SLIDE)
 
 web: standalone
 	@$(PYTHON) scripts/build_web.py decks.json $(PDF_DIR) $(WEB_DIR) $(WEB_DIR)/presentations.html

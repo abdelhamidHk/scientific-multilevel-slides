@@ -10,6 +10,7 @@ Outputs:
 """
 import base64
 import gzip
+import hashlib
 import html
 import json
 import os
@@ -17,6 +18,8 @@ import re
 import shutil
 import subprocess
 import sys
+import unicodedata
+from concurrent.futures import ThreadPoolExecutor
 
 
 def find_bin(name):
@@ -133,382 +136,114 @@ def parse_page_links(objs, page_ids):
 
 def render_svgs(pdftocairo, pdf_path, num_pages, out_dir):
     os.makedirs(out_dir, exist_ok=True)
-    svg_files = []
-    for p in range(1, num_pages + 1):
+
+    def one(p):
         out_svg = os.path.join(out_dir, f"p{p:02d}.svg")
         subprocess.run(
             [pdftocairo, "-svg", "-f", str(p), "-l", str(p), pdf_path, out_svg],
             check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
-        svg_files.append(out_svg)
-    return svg_files
+        return out_svg
+
+    with ThreadPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
+        return list(pool.map(one, range(1, num_pages + 1)))
 
 
-HTML_TEMPLATE = r"""<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>__PAGE_TITLE__</title>
-<style>
-  :root {
-    --bg: #0d1520;
-    --panel: rgba(15, 28, 44, 0.96);
-    --bar: rgba(15, 28, 44, 0.92);
-    --border: rgba(255, 255, 255, 0.14);
-    --text: #f1f5f9;
-    --muted: #94a3b8;
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body {
-    width: 100%; height: 100%; overflow: hidden;
-    background: var(--bg); color: var(--text);
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    user-select: none;
-  }
-  #stage {
-    position: fixed; inset: 0;
-    display: flex; align-items: center; justify-content: center;
-  }
-  #slide-wrap {
-    position: relative;
-    width: min(100vw, calc(100vh * 16 / 9));
-    height: min(100vh, calc(100vw * 9 / 16));
-    background: #ffffff;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
-    overflow: hidden;
-  }
-  #slide-img {
-    display: block; width: 100%; height: 100%;
-    object-fit: contain; pointer-events: none;
-  }
-  #hotspots { position: absolute; inset: 0; }
-  .hotspot {
-    position: absolute; display: block; cursor: pointer;
-    border-radius: 4px;
-    transition: background 0.12s ease, box-shadow 0.12s ease;
-  }
-  .hotspot:hover {
-    background: rgba(200, 24, 24, 0.045);
-    box-shadow: 0 0 0 1.8px rgba(200, 24, 24, 0.55);
-  }
-  #back-chip {
-    position: fixed; top: 12px; left: 14px;
-    background: rgba(15, 23, 42, 0.82); backdrop-filter: blur(8px);
-    color: #f8fafc; border: 1px solid rgba(255,255,255,0.18);
-    border-radius: 999px; padding: 5px 12px; font-size: 12.5px; font-weight: 600;
-    cursor: pointer; z-index: 35; display: none;
-    box-shadow: 0 4px 16px rgba(0,0,0,0.35);
-    transition: opacity 0.2s, background 0.15s;
-  }
-  #back-chip:hover { background: rgba(200, 24, 24, 0.92); border-color: rgba(255,255,255,0.35); }
-  #back-chip.shown { display: inline-flex; align-items: center; gap: 5px; }
+VIEWER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "viewer")
 
-  #hud {
-    position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%);
-    display: flex; align-items: center; gap: 8px; padding: 6px 12px;
-    background: var(--bar); border: 1px solid var(--border); border-radius: 999px;
-    backdrop-filter: blur(8px); box-shadow: 0 8px 28px rgba(0,0,0,0.45);
-    font-size: 13px; opacity: 0.22; transition: opacity 0.2s ease; z-index: 25;
-  }
-  #hud:hover, #hud.visible { opacity: 1; }
-  #hud button {
-    background: rgba(255,255,255,0.09); color: var(--text);
-    border: 1px solid rgba(255,255,255,0.16); border-radius: 6px;
-    padding: 4px 9px; font-size: 12.5px; cursor: pointer; white-space: nowrap;
-  }
-  #hud button:hover { background: rgba(255,255,255,0.18); }
-  #hud button:disabled { opacity: 0.35; cursor: default; }
-  #deck-badge {
-    display: flex; align-items: center; gap: 6px;
-    font-size: 12.5px; font-weight: 600; padding: 3px 8px; border-radius: 6px;
-    background: rgba(255,255,255,0.07); cursor: pointer; white-space: nowrap;
-  }
-  #deck-badge:hover { background: rgba(255,255,255,0.15); }
-  .lvl-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
-  #counter {
-    min-width: 46px; text-align: center; font-variant-numeric: tabular-nums;
-    font-weight: 600; color: #e2e8f0;
-  }
+GREEK = dict(zip("alpha beta gamma delta epsilon varepsilon zeta eta theta vartheta iota kappa lambda mu nu xi pi rho sigma tau upsilon "
+                 "phi varphi chi psi omega Gamma Delta Theta Lambda Xi Pi Sigma Upsilon Phi Psi Omega".split(), "αβγδεεζηθϑικλμνξπρστυφφχψωΓΔΘΛΞΠΣΥΦΨΩ"))
+SYMBOLS = {**GREEK, "nabla": "∇", "partial": "∂", "infty": "∞", "times": "×", "cdot": "·", "to": "→", "rightarrow": "→", "leftrightarrow": "↔",
+           "le": "≤", "leq": "≤", "ge": "≥", "geq": "≥", "approx": "≈", "sim": "∼", "pm": "±", "ldots": "…", "dots": "…", "quad": " ", "qquad": " "}
+ARG = r"\{((?:[^{}]|\{[^{}]*\})*)\}"
 
-  #drawer-backdrop {
-    position: fixed; inset: 0; background: rgba(0,0,0,0.45);
-    display: none; z-index: 30;
-  }
-  #drawer-backdrop.open { display: block; }
-  #drawer {
-    position: fixed; top: 0; left: 0; bottom: 0; width: min(360px, 88vw);
-    background: var(--panel); border-right: 1px solid var(--border);
-    padding: 18px 16px; overflow-y: auto;
-    transform: translateX(-102%); transition: transform 0.2s ease; z-index: 35;
-  }
-  #drawer.open { transform: translateX(0); }
-  #drawer h2 { font-size: 15px; margin-bottom: 12px; color: #fff; display: flex; justify-content: space-between; align-items: center; }
-  #drawer .grp { margin-top: 12px; margin-bottom: 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 700; }
-  .deck-item {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    padding: 8px 10px; border-radius: 7px; cursor: pointer;
-    margin-bottom: 4px; font-size: 13px; color: var(--text);
-    border: 1px solid transparent;
-  }
-  .deck-item:hover { background: rgba(255,255,255,0.08); }
-  .deck-item.active { background: rgba(200,24,24,0.22); border-color: rgba(200,24,24,0.55); font-weight: 600; }
-  .deck-item .left { display: flex; align-items: center; gap: 8px; }
-  .deck-item .cnt { font-size: 11.5px; color: var(--muted); }
 
-  #help {
-    position: fixed; top: 12px; right: 14px;
-    background: var(--bar); border: 1px solid var(--border);
-    padding: 5px 10px; border-radius: 7px; font-size: 11.5px; color: var(--muted);
-    opacity: 0; transition: opacity 0.25s ease; pointer-events: none; z-index: 20;
-  }
-  #help.visible { opacity: 0.92; }
-</style>
-</head>
-<body>
-<div id="stage">
-  <div id="slide-wrap">
-    <img id="slide-img" alt="Slide">
-    <div id="hotspots"></div>
-  </div>
-</div>
+def title_html(tex):
+    """Short HTML of a slide title. Unknown commands keep their argument and lose their name."""
+    t = re.sub(r"\\(?:thinspace|,|;|:|!| )|~|\\\\", " ", tex)
+    t = re.sub(r"\\([&%#_$])", lambda m: {"&": "&amp;", "_": "&#95;", "$": "&#36;"}.get(m.group(1), m.group(1)), t)
+    t = re.sub(r"&(?!#?\w+;)", "&amp;", t).replace("<", "&lt;").replace(">", "&gt;")
+    for _ in range(4):
+        t = re.sub(r"\\(?:mathbf|textbf|boldsymbol|bm)\s*" + ARG, r"<b>\1</b>", t)
+        t = re.sub(r"\\(?:emph|textit)\s*" + ARG, r"<i>\1</i>", t)
+        t = re.sub(r"\\texorpdfstring\s*" + ARG + r"\s*" + ARG, r"\1", t)
+        t = re.sub(r"\\(?:mbox|text|mathrm|textrm|mathcal|operatorname|overline|hat|tilde|bar|dot|vec)\s*" + ARG, r"\1", t)
+    t = re.sub(r"\\([A-Za-z]+)\s?", lambda m: SYMBOLS.get(m.group(1), ""), t)
 
-<button id="back-chip" title="Return to previous slide (Esc / Backspace)">&larr; Back</button>
-<div id="help">Keys: &larr;/&rarr; slides &middot; Click any block to drill down &middot; Esc / Backspace: return &middot; M: map &middot; F: fullscreen</div>
+    def math(m):
+        k = m.group(1)
+        for mark, tag in (("_", "sub"), ("\\^", "sup")):
+            k = re.sub(mark + ARG, rf"<{tag}>\1</{tag}>", k)
+            k = re.sub(mark + r"([^\s{<])", rf"<{tag}>\1</{tag}>", k)
+        return k
+    t = re.sub(r"\$([^$]*)\$", math, t)
+    return re.sub(r"\s+", " ", re.sub(r"[{}$\\]", "", t).replace("---", "—").replace("--", "–")).strip()
 
-<div id="drawer-backdrop"></div>
-<aside id="drawer">
-  <h2>Presentation Map <button id="btn-close-drawer" style="background:none;border:none;color:#cbd5e1;font-size:18px;cursor:pointer;">&times;</button></h2>
-  <div id="drawer-list"></div>
-</aside>
 
-<div id="hud">
-  <div id="deck-badge" title="Open presentation map (M)">
-    <span id="lvl-dot" class="lvl-dot"></span>
-    <span id="deck-name">Overview</span>
-  </div>
-  <button id="btn-back" title="Return to previous slide (Esc / Backspace)">&larr; Back</button>
-  <button id="btn-prev" title="Previous slide (&larr;)">&lsaquo;</button>
-  <span id="counter">1 / 1</span>
-  <button id="btn-next" title="Next slide (&rarr;)">&rsaquo;</button>
-  <button id="btn-fs" title="Fullscreen (F)">Fullscreen</button>
-  <a id="btn-dl" href="presentations.html" download="__DL_NAME__" title="Download standalone offline viewer (single file)" style="display:none;text-decoration:none;background:rgba(16,185,129,0.22);color:#d1fae5;border:1px solid rgba(16,185,129,0.5);border-radius:6px;padding:4px 9px;font-size:12.5px;white-space:nowrap;">&darr; Offline</a>
-</div>
+def read_frames(content_tex, deck):
+    """Slides of a deck from its source: label, title, slide it returns to, slides it opens."""
+    src = "\n".join(re.sub(r"(?<!\\)%.*$", "", line) for line in open(content_tex, encoding="utf-8").read().splitlines())
+    out = []
+    for body in src.split(r"\begin{frame}")[1:]:
+        m = re.match(r"(?:<[^>]*>)?\s*(?:\[([^\]]*)\])?\s*(?:" + ARG + ")?", body)
+        lab = re.search(r"label\s*=\s*([^,\s\]<]+)", m.group(1) or "")
+        title = m.group(2) or (re.search(r"\\frametitle\s*" + ARG, body) or [None, ""])[1]
+        if not lab:
+            print(f"[WARN] {content_tex}: a frame without label is missing from the contents page ({title or body[:40].strip()!r})")
+            continue
+        html_title = title_html(title) or deck["title"]
+        ret = re.search(r"\\returnLink\s*\{[^}]*\}\s*\{([^}]*)\}", body)
+        out.append({"label": lab.group(1), "deck": deck["id"], "html": html_title, "text": html.unescape(re.sub(r"<[^>]*>", "", html_title)),
+                    "parent": ret.group(1) if ret else deck.get("parent_label"),
+                    "opens": re.findall(r"\\linkBox\s*\{[^}]*\}\s*\{([^}]*)\}", body)})
+    return out
 
-<script>
-const DATA = __DATA_JSON__;
 
-const img = document.getElementById('slide-img');
-const hotspots = document.getElementById('hotspots');
-const deckBadge = document.getElementById('deck-badge');
-const deckName = document.getElementById('deck-name');
-const counter = document.getElementById('counter');
-const btnBack = document.getElementById('btn-back');
-const backChip = document.getElementById('back-chip');
-const btnPrev = document.getElementById('btn-prev');
-const btnNext = document.getElementById('btn-next');
-const btnFs = document.getElementById('btn-fs');
-const btnDl = document.getElementById('btn-dl');
-if (DATA.downloadable) btnDl.style.display = 'inline-block';
-const lvlDot = document.getElementById('lvl-dot');
-const hud = document.getElementById('hud');
-const help = document.getElementById('help');
-const drawer = document.getElementById('drawer');
-const backdrop = document.getElementById('drawer-backdrop');
-const drawerList = document.getElementById('drawer-list');
-const btnCloseDrawer = document.getElementById('btn-close-drawer');
+def slide_words(pdf, first, last):
+    """Words printed on a slide, for the search field of the contents page (accents removed)."""
+    exe = shutil.which("pdftotext")
+    if not exe:
+        return ""
+    txt = subprocess.run([exe, "-f", str(first), "-l", str(last), pdf, "-"], capture_output=True, text=True, errors="replace").stdout
+    txt = "".join(c for c in unicodedata.normalize("NFKD", txt.lower()) if not unicodedata.combining(c))
+    return " ".join(dict.fromkeys(re.findall(r"[^\W\d_][\w-]{2,}", txt)))
 
-// Same restraint as the slides: grey by depth, red only for the active deck (CSS).
-const LEVEL_COLORS = ['#f1f5f9', '#94a3b8', '#64748b', '#475569'];
-function levelName(lvl) {
-  return lvl === 0 ? 'Main talk' : `Depth ${lvl}`;
-}
 
-const svgUrlCache = new Map();
-async function resolveSlideUrl(slide) {
-  if (slide.svg) return slide.svg;
-  const key = slide.key;
-  if (svgUrlCache.has(key)) return svgUrlCache.get(key);
-  const bin = atob(slide.gz);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-  const buf = await new Response(stream).arrayBuffer();
-  const url = URL.createObjectURL(new Blob([buf], { type: 'image/svg+xml' }));
-  svgUrlCache.set(key, url);
-  return url;
-}
+def contents_tree(frames, order):
+    """Main slides, each with the slides it opens below it: the same tree as the clicks and the return icons."""
+    known = {f["label"] for f in frames if f["deck"] != order[0] or f["page"] > 1}
+    reached = set()
 
-function renderDrawer() {
-  drawerList.innerHTML = '';
-  const levels = [...new Set(DATA.order.map(id => DATA.decks[id].level))].sort((a, b) => a - b);
-  for (const lvl of levels) {
-    const ids = DATA.order.filter(id => DATA.decks[id].level === lvl);
-    if (!ids.length) continue;
-    const h = document.createElement('div');
-    h.className = 'grp';
-    h.textContent = levelName(lvl);
-    drawerList.appendChild(h);
-    for (const id of ids) {
-      const d = DATA.decks[id];
-      const item = document.createElement('div');
-      item.className = 'deck-item' + (id === curDeck ? ' active' : '');
-      const col = LEVEL_COLORS[lvl % LEVEL_COLORS.length];
-      item.innerHTML = `<span class="left"><span class="lvl-dot" style="background:${col}"></span><span class="ttl"></span></span><span class="cnt">${d.pages.length}</span>`;
-      item.querySelector('.ttl').textContent = d.title;
-      item.addEventListener('click', () => { closeDrawer(); show(id, 1, true, true); });
-      drawerList.appendChild(item);
-    }
-  }
-}
+    def node(f):
+        reached.add(f["label"])
+        kids = [g for g in frames if g["parent"] == f["label"] and g["label"] not in reached and g["deck"] != order[0]]
+        first = {}   # decks in the order in which the slide opens them, then pages in order
+        for g in kids:
+            at = f["opens"].index(g["label"]) if g["label"] in f["opens"] else 999
+            first[g["deck"]] = min(first.get(g["deck"], 999), at)
+        kids.sort(key=lambda g: (first[g["deck"]], order.index(g["deck"]), g["page"]))
+        return {k: f[k] for k in ("deck", "page", "html", "text", "words")} | {"kids": [node(g) for g in kids]}
 
-function openDrawer() { renderDrawer(); drawer.classList.add('open'); backdrop.classList.add('open'); }
-function closeDrawer() { drawer.classList.remove('open'); backdrop.classList.remove('open'); }
+    tree = [node(f) for f in frames if f["deck"] == order[0] and f["page"] > 1]
+    # a slide that returns to an unknown slide is still listed, as a column of its own
+    for f in frames:
+        if f["deck"] != order[0] and f["label"] not in reached and f["parent"] not in known:
+            print(f"[WARN] slide '{f['label']}' returns to no known slide: listed on its own in the contents page")
+            tree.append(node(f))
+    lost = [f["label"] for f in frames if f["label"] not in reached and not (f["deck"] == order[0] and f["page"] == 1)]
+    if lost:
+        raise RuntimeError(f"slides missing from the contents page (circular \\returnLink?): {', '.join(lost)}")
+    return tree
 
-let curDeck = DATA.order[0];
-let curPage = 1;
-const backStack = [];
-let renderSeq = 0;
 
-async function show(deckId, pageNum, pushHistory = true, updateHash = true) {
-  const deck = DATA.decks[deckId];
-  if (!deck) return;
-  const p = Math.max(1, Math.min(deck.pages.length, pageNum));
-  if (pushHistory && (deckId !== curDeck || p !== curPage)) {
-    backStack.push({ deck: curDeck, page: curPage });
-  }
-  curDeck = deckId;
-  curPage = p;
-  const seq = ++renderSeq;
-
-  const slide = deck.pages[p - 1];
-  const url = await resolveSlideUrl(slide);
-  if (seq !== renderSeq) return;
-
-  img.src = url;
-  deckName.textContent = deck.title;
-  counter.textContent = `${p} / ${deck.pages.length}`;
-  lvlDot.style.background = LEVEL_COLORS[deck.level % LEVEL_COLORS.length];
-  document.title = `${deck.title} (${p}/${deck.pages.length})`;
-
-  btnBack.disabled = backStack.length === 0;
-  backChip.classList.toggle('shown', backStack.length > 0);
-  if (backStack.length > 0) {
-    const prev = backStack[backStack.length - 1];
-    const pDeck = DATA.decks[prev.deck];
-    backChip.title = `Return to ${pDeck ? pDeck.title : prev.deck} (Esc / Backspace)`;
-  }
-  btnPrev.disabled = p <= 1;
-  btnNext.disabled = p >= deck.pages.length;
-
-  hotspots.innerHTML = '';
-  for (const lk of slide.links) {
-    const a = document.createElement('a');
-    a.className = 'hotspot';
-    a.href = `#${lk.deck}/${lk.page}`;
-    a.style.left = lk.l + '%';
-    a.style.top = lk.t + '%';
-    a.style.width = lk.w + '%';
-    a.style.height = lk.h + '%';
-    const tgt = DATA.decks[lk.deck];
-    a.title = tgt ? `${tgt.title} — slide ${lk.page}` : `${lk.deck} #${lk.page}`;
-    a.addEventListener('click', (e) => {
-      e.preventDefault();
-      show(lk.deck, lk.page, true, true);
-    });
-    hotspots.appendChild(a);
-  }
-
-  if (p < deck.pages.length) resolveSlideUrl(deck.pages[p]);
-  if (p > 1) resolveSlideUrl(deck.pages[p - 2]);
-
-  if (updateHash) {
-    const h = `#${deckId}/${p}`;
-    // A drill-down gets its own history entry so the browser Back button returns too.
-    if (location.hash !== h) {
-      if (pushHistory) history.pushState(null, '', h);
-      else history.replaceState(null, '', h);
-    }
-  }
-}
-
-function goBack() {
-  if (backStack.length === 0) return;
-  const prev = backStack.pop();
-  show(prev.deck, prev.page, false, true);
-}
-
-deckBadge.addEventListener('click', () => drawer.classList.contains('open') ? closeDrawer() : openDrawer());
-backdrop.addEventListener('click', closeDrawer);
-btnCloseDrawer.addEventListener('click', closeDrawer);
-btnBack.addEventListener('click', goBack);
-backChip.addEventListener('click', goBack);
-btnPrev.addEventListener('click', () => show(curDeck, curPage - 1, false, true));
-btnNext.addEventListener('click', () => show(curDeck, curPage + 1, false, true));
-btnFs.addEventListener('click', () => {
-  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
-  else document.exitFullscreen?.();
-});
-
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') {
-    if (drawer.classList.contains('open')) { closeDrawer(); return; }
-    if (backStack.length > 0) { e.preventDefault(); goBack(); return; }
-  }
-  if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
-    e.preventDefault(); show(curDeck, curPage + 1, false, true);
-  } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
-    e.preventDefault(); show(curDeck, curPage - 1, false, true);
-  } else if (e.key === 'Home') {
-    e.preventDefault(); show(curDeck, 1, false, true);
-  } else if (e.key === 'End') {
-    e.preventDefault(); show(curDeck, DATA.decks[curDeck].pages.length, false, true);
-  } else if (e.key === 'Backspace' || (e.altKey && e.key === 'ArrowLeft')) {
-    e.preventDefault(); goBack();
-  } else if (e.key === 'f' || e.key === 'F') {
-    e.preventDefault(); btnFs.click();
-  } else if (e.key === 'm' || e.key === 'M') {
-    e.preventDefault(); drawer.classList.contains('open') ? closeDrawer() : openDrawer();
-  }
-});
-
-let hudTimer = null;
-document.addEventListener('mousemove', () => {
-  hud.classList.add('visible');
-  help.classList.add('visible');
-  clearTimeout(hudTimer);
-  hudTimer = setTimeout(() => {
-    hud.classList.remove('visible');
-    help.classList.remove('visible');
-  }, 2400);
-});
-
-function loadFromHash() {
-  const m = location.hash.match(/^#([a-z0-9_]+)\/(\d+)$/i);
-  if (m && DATA.decks[m[1]]) show(m[1], parseInt(m[2], 10), false, false);
-  else show(DATA.order[0], 1, false, true);
-}
-window.addEventListener('hashchange', loadFromHash);
-window.addEventListener('popstate', () => {
-  if (backStack.length) backStack.pop();
-  loadFromHash();
-});
-
-// Tablet / phone: swipe left or right to change slide.
-let touchX = null;
-document.addEventListener('touchstart', (e) => { touchX = e.changedTouches[0].clientX; }, { passive: true });
-document.addEventListener('touchend', (e) => {
-  if (touchX === null) return;
-  const dx = e.changedTouches[0].clientX - touchX;
-  touchX = null;
-  if (Math.abs(dx) > 50) show(curDeck, curPage + (dx < 0 ? 1 : -1), false, true);
-}, { passive: true });
-
-loadFromHash();
-</script>
-</body>
-</html>
-"""
+def viewer_html(manifest, data):
+    page = open(os.path.join(VIEWER, "viewer.html"), encoding="utf-8").read()
+    for key, font in (("__FONT_SERIF__", "serif-bold.woff2"), ("__FONT_SANS__", "sans.woff2")):
+        page = page.replace(key, base64.b64encode(open(os.path.join(VIEWER, font), "rb").read()).decode("ascii"))
+    page = page.replace("__LANG__", html.escape(manifest.get("lang") or "en"))
+    page = page.replace("__PAGE_TITLE__", html.escape(manifest.get("short_title") or manifest.get("title") or "Interactive Presentations"))
+    page = page.replace("__DL_NAME__", html.escape(manifest.get("download_filename") or "presentations.html"))
+    return page.replace("__DATA_JSON__", json.dumps(data, ensure_ascii=False).replace("</", "<\\/"))
 
 
 def main():
@@ -520,9 +255,8 @@ def main():
     with open(manifest_path, "r", encoding="utf-8") as f:
         manifest = json.load(f)
 
+    root = os.path.dirname(os.path.abspath(manifest_path))
     deck_entries = manifest["decks"]
-    page_title = html.escape(manifest.get("short_title") or manifest.get("title") or "Interactive Presentations")
-    dl_name = html.escape(manifest.get("download_filename") or "presentations.html")
 
     mutool = find_bin("mutool")
     pdftocairo = find_bin("pdftocairo")
@@ -556,6 +290,7 @@ def main():
 
     decks_folder = {}
     decks_single = {}
+    all_frames = []
     total_slides = 0
     total_links = 0
 
@@ -591,7 +326,8 @@ def main():
                 svg_bytes = sf.read()
             gz_b64 = base64.b64encode(gzip.compress(svg_bytes, compresslevel=9)).decode("ascii")
             pages_folder.append({
-                "svg": f"slides/{deck_id}/{os.path.basename(svg_files[idx])}",
+                # version = content hash: a browser never shows the cached image of an older slide
+                "svg": f"slides/{deck_id}/{os.path.basename(svg_files[idx])}?v={hashlib.sha1(svg_bytes).hexdigest()[:10]}",
                 "links": resolved,
             })
             pages_single.append({
@@ -601,22 +337,30 @@ def main():
             })
             total_slides += 1
 
-        decks_folder[deck_id] = {"title": info["title"], "level": info["level"], "pages": pages_folder}
-        decks_single[deck_id] = {"title": info["title"], "level": info["level"], "pages": pages_single}
+        frames = read_frames(os.path.join(root, entry["dir"], "content.tex"), entry)
+        frames = [{**f, "page": info["dests"][f["label"]]} for f in frames if f["label"] in info["dests"]]
+        for f, g in zip(frames, frames[1:] + [None]):
+            f["words"] = slide_words(info["full_pdf"], f["page"], g["page"] - 1 if g else info["num_pages"])
+        all_frames += frames
+        heads = [{"page": f["page"], "text": f["text"]} for f in frames]
+        if not heads or heads[0]["page"] > 1:
+            heads.insert(0, {"page": 1, "text": info["title"]})
+        head = {"title": info["title"], "level": info["level"], "frames": heads}
+        decks_folder[deck_id] = {**head, "pages": pages_folder}
+        decks_single[deck_id] = {**head, "pages": pages_single}
 
     order = [entry["id"] for entry in deck_entries]
-    base_html = HTML_TEMPLATE.replace("__PAGE_TITLE__", page_title).replace("__DL_NAME__", dl_name)
-
+    tree = contents_tree(all_frames, order)
     folder_index = os.path.join(web_root, "index.html")
     with open(folder_index, "w", encoding="utf-8") as f:
-        f.write(base_html.replace("__DATA_JSON__", json.dumps({"order": order, "decks": decks_folder, "downloadable": True}, ensure_ascii=False)))
+        f.write(viewer_html(manifest, {"order": order, "tree": tree, "decks": decks_folder, "downloadable": True}))
 
     with open(os.path.join(web_root, ".nojekyll"), "w", encoding="utf-8") as f:
         f.write("")
 
     os.makedirs(os.path.dirname(os.path.abspath(single_html)), exist_ok=True)
     with open(single_html, "w", encoding="utf-8") as f:
-        f.write(base_html.replace("__DATA_JSON__", json.dumps({"order": order, "decks": decks_single, "downloadable": False}, ensure_ascii=False)))
+        f.write(viewer_html(manifest, {"order": order, "tree": tree, "decks": decks_single, "downloadable": False}))
 
     sz_mb = os.path.getsize(single_html) / (1024 * 1024)
     print(f"[OK] {single_html} ({sz_mb:.2f} MB single-file) + {folder_index}: {len(deck_entries)} decks, {total_slides} SVG slides, {total_links} interactive links.")

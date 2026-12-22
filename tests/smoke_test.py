@@ -6,6 +6,7 @@ Exit 0 when every step behaves; prints each step as PASS / FAIL.
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -34,10 +35,33 @@ def main():
     shutil.rmtree(proj, ignore_errors=True)
 
     step("scaffold", *run([sys.executable, INIT, "--out", proj, "--title", "Smoke", "--author", "Test"], work))
-    step("make all (build, bundle, check, web)", *run("make all", proj))
+    step("make all (build, bundle, check, web)", *run("make -j4 all", proj))
     for f in ("pdf/main.pdf", "web/index.html", "web/presentations.html", "AGENTS.md", "CLAUDE.md",
               "tracking/04_storyboard.md"):
         step(f"exists {f}", os.path.exists(os.path.join(proj, f)))
+    page = open(os.path.join(proj, "web", "index.html"), encoding="utf-8").read()
+    data = json.loads(re.search(r"const DATA = (\{.*\});", page).group(1).replace("<\\/", "</"))
+    names = []
+
+    def walk(nodes):
+        for n in nodes:
+            names.append(n["text"])
+            walk(n["kids"])
+    walk(data["tree"])
+    step("contents page lists every slide, as a tree", len(names) == 5 and data["tree"][1]["kids"][0]["kids"], str(names))
+    step("viewer: no placeholder left, titles escaped", not re.search(r"__[A-Z_]+__", page) and "Equations &amp; Jump" in page)
+    sys.path.insert(0, os.path.join(proj, "scripts"))
+    from build_web import title_html
+    got = title_html(r"R\&D: $\alpha_f$, $\mathbf{u}^{n+1}$ -- \mbox{A-B} <é>")
+    step("slide titles become HTML", got == "R&amp;D: α<sub>f</sub>, <b>u</b><sup>n+1</sup> – A-B &lt;é&gt;", got)
+
+    slides_tex = os.path.join(proj, "01_coupling", "content.tex")
+    ok, out = run("make -s fill SLIDE=s1_coupling && make -s standalone && python3 scripts/fill_width.py --report coupling", proj)
+    m = re.search(r"coupling/s1_coupling\s+([\d.]+)\s+([\d.]+)", out)
+    step("fill_width gives equal side margins", ok and m and all(0.4 <= float(x) <= 0.8 for x in m.groups())
+         and "zoom=" in open(slides_tex).read(), out)
+    ok, out = run("make -s fill SLIDE=no_such_slide", proj, expect_ok=False)
+    step("fill_width refuses an unknown slide", ok and "no such slide" in out, out)
     ok, out = run([sys.executable, INIT, "--out", proj], work, expect_ok=False)
     step("init refuses a non-empty directory", ok, out)
 
@@ -60,7 +84,7 @@ def main():
 
     coupling = os.path.join(proj, "01_coupling", "content.tex")
     src = open(coupling).read()
-    open(coupling, "w").write(src.replace("\\linkBox{derivation}{s2_derivation}{BLK}", ""))
+    open(coupling, "w").write(src.replace("\\linkBox{derivation}{s2_derivation}{SCH}", ""))
     ok, out = run("make -s check-links", proj, expect_ok=False)
     step("check-links reports an unreachable deck", ok and "UNREACHABLE" in out, out)
     open(coupling, "w").write(src)

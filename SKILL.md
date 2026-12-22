@@ -77,12 +77,19 @@ cd DIR && make doctor && make all
   after any change to `decks.json`, run `make sync` (validates the manifest, updates
   titles, reports orphan folders).
 - Start each slide from a pattern in
-  [references/patterns_cookbook.md](references/patterns_cookbook.md): spotlight
-  overlays (§ 1), hotspots (§ 2), return icon (§ 3), two-solver diagram (§ 4), figure
-  with a clickable region (§ 5), matplotlib style (§ 6).
+  [references/patterns_cookbook.md](references/patterns_cookbook.md): step layout (§ 0,
+  the default for a slide that explains something), spotlight overlays (§ 1), hotspots
+  (§ 2), return icon (§ 3), two-solver diagram (§ 4), figure with a clickable region
+  (§ 5), matplotlib style (§ 6).
 - Hotspot: `\cornerJump{NODE}` + `\linkBox{deckId}{entry_label}{NODE}` right before
   `\end{tikzpicture}`. Companion frames carry `{\returnLink{parentDeck}{parentLabel}}`
   as second brace group.
+- **Facts come from the source** (paper, thesis, code, data), read again before writing
+  them; never from memory or from an older slide. When the method changes, search every
+  deck for the old version (`grep -rn --include=content.tex "<symbol or word>" .`) and
+  correct all levels in the same batch.
+- Once the content is settled, `make fill SLIDE=<label>` then `make all`: the slide fills
+  its width. `make margins` shows which slides leave unused space.
 - Figures live in `<deck dir>/fig/` with paths relative to the deck folder.
 
 ## 5. Verify (gate before showing anything to the user)
@@ -136,12 +143,17 @@ No "Level N" text or navigation buttons on slides: the block itself is the butto
 | `make all` | Standalone PDFs + bundle + `make check` + web viewer |
 | `make check` | Links, deck tree (each companion reachable and returning), charter lint |
 | `make png DECK=id` | PNGs + contact sheet for visual review |
+| `make margins [DECK=id]` | Free margins of every slide, in cm |
+| `make fill SLIDE=label` | Rescale the two columns of a slide until it fills its width (`all` for every slide) |
 | `make bundle` / `make web` / `make pages` | Single PDF / viewer / gh-pages branch |
 
 ## Traps
 
 - `\alt<>` inside TikZ options → per-overlay `\def` macros (cookbook § 1).
-- `\linkBox` inside a `scale=` scope → misplaced hotspot; call it at the end of the picture.
+- `\linkBox` inside a `scale=` or `zoom=` scope → misplaced hotspot; call it at the end of the picture.
 - Frame labels must be unique across all decks (the bundle holds them all).
 - `anchor=north west` goes **after** `below=... of X.south west`.
+- The Contents page of the viewer is built from the frame labels, titles and `\returnLink`: a
+  frame without a label is not listed.
+- Independent decks compile in parallel: `make -j4 all`.
 - Never edit a generated wrapper or `main.tex`; edit `content.tex` or `decks.json` and `make sync`.

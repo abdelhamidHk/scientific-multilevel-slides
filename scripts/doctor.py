@@ -90,6 +90,11 @@ def main():
         print("Pillow   OK (contact sheets in `make png`)")
     except ImportError:
         print("Pillow   missing (optional: `make png` still writes one PNG per slide)")
+    try:
+        import numpy  # noqa: F401
+        print("numpy    OK (`make margins`, `make fill`)")
+    except ImportError:
+        print("numpy    missing (optional: `make margins` and `make fill` need it)")
 
     if write and chosen:
         with open(write, "w") as f:

@@ -242,33 +242,49 @@ STARTER_OVERVIEW_CONTENT = r"""% ===============================================
 
 STARTER_COUPLING_CONTENT = r"""% ============================================================================
 % 01_coupling/content.tex — Level 1 Companion Deck (links deeper to Level 2)
+% Step layout: figure on the left, three short steps on the right, one lit at a time.
 % ============================================================================
 \begin{frame}[label=s1_coupling]{Coupled Block Formulation}
                                   {\returnLink{overview}{s0_coupling}}
+  \spotlights{A,B,C}
   \begin{tikzpicture}[remember picture, overlay]
-    \node[
-      anchor=north west, draw=black!28, line width=0.6pt, fill=white,
-      inner xsep=10pt, inner ysep=8pt, text width=7.2cm, align=left
-    ] (BLK) at ([xshift=0.65cm, yshift=-1.45cm]current page.north west) {%
-      {\small\rmfamily\bfseries\color{black!95} Saddle-Point Block System}\\[8pt]
-      $\displaystyle
-        \begin{pmatrix} \mathbf{A} & \mathbf{B}^T \\ \mathbf{B} & \mathbf{D} \end{pmatrix}
-        \begin{pmatrix} \mathbf{u}^{(m)} \\ p^{(m)} \end{pmatrix}
-        = \begin{pmatrix} \mathbf{f} \\ \mathbf{s} \end{pmatrix}
-      $\\[8pt]
-      {\scriptsize Schur complement: $\mathbf{S} = \mathbf{D} - \mathbf{B}\mathbf{A}^{-1}\mathbf{B}^T$}
-    };
+    % Figure: block structure of the matrix
+    \begin{scope}[shift={($(current page.west)+(0.60cm, -2.60cm)$)}]
+      \begin{scope}[opacity=\stepOp{A}]
+        \fill[black!10] (0,1.30) rectangle (3.90,5.20);
+        \draw[black!70, line width=1.0pt] (0.12,5.08) -- (3.78,1.42);
+        \node[font=\normalsize, fill=black!10, inner sep=2pt] at (1.95,3.25) {$\mathbf{A}$};
+        \node[font=\normalsize] at (4.55,3.25) {$\mathbf{B}^T$};
+        \node[font=\normalsize] at (1.95,0.65) {$\mathbf{B}$};
+      \end{scope}
+      \node[font=\normalsize, color=FocusRed, opacity=\stepOp{B}] at (4.55,0.65) {$\mathbf{D}$};
+      \draw[black!85, line width=0.9pt] (0,0) rectangle (5.20,5.20);
+      \draw[black!60, line width=0.6pt] (3.90,0) -- (3.90,5.20) (0,1.30) -- (5.20,1.30);
+    \end{scope}
+    % Steps
+    \begin{scope}[shift={($(current page.west)+(7.60cm, 0.00cm)$)}]
+      \stepText{A}{(0,3.10)}{7.4cm}{1. Two unknowns, one linear system}{%
+        $\displaystyle
+          \begin{pmatrix} \mathbf{A} & \mathbf{B}^T \\ \mathbf{B} & \mathbf{D} \end{pmatrix}
+          \begin{pmatrix} \mathbf{u} \\ \mathbf{p} \end{pmatrix}
+          = \begin{pmatrix} \mathbf{f} \\ \mathbf{s} \end{pmatrix}$}
+      \stepText{B}{(0,0.90)}{7.4cm}{2. Eliminate $\mathbf{u}$: Schur complement}{}
+      \stepBox{B}{SCH}{(0,0.35)}{$\displaystyle \mathbf{S} = \mathbf{D} - \mathbf{B}\,\mathbf{A}^{-1}\mathbf{B}^T$}
+      \stepText{C}{(0,-1.20)}{7.4cm}{3. Precondition, then iterate}{%
+        {\small approximate $\mathbf{A}^{-1}$ and $\mathbf{S}^{-1}$ inside a Krylov solver}}
+    \end{scope}
 
-    % Direct click into Level 2 derivation
-    \cornerJump{BLK}
-    \linkBox{derivation}{s2_derivation}{BLK}
+    % Direct click into the Level 2 derivation (outside the scopes: page units)
+    \begin{scope}[opacity=\stepOp{B}]\cornerJump{SCH}\end{scope}
+    \linkBox{derivation}{s2_derivation}{SCH}
   \end{tikzpicture}
+  \slideCite{1: Reference Author et al., Journal (Year)}
 \end{frame}
 """
 
 
 SCRIPTS = ("sync_decks.py", "compile.py", "doctor.py", "check_links.py", "lint_deck.py",
-           "render_png.py", "build_web.py", "update_gh_pages.sh")
+           "render_png.py", "fill_width.py", "build_web.py", "update_gh_pages.sh")
 
 AGENTS_MD = """# {title} — multi-level Beamer presentation
 
@@ -278,6 +294,8 @@ Built with the `scientific-multilevel-slides` skill. Load that skill before edit
 1. Read `tracking/00_RESUME.md`, then `tracking/04_storyboard.md`, `tracking/02_progress.md`
    and `tracking/03_decisions.md`. `CHARTER.md` holds the visual rules.
 2. Never re-introduce a pattern listed under "Rejected" in `tracking/03_decisions.md`.
+3. A fact on a slide comes from its source (paper, code, data), read again before writing it. When the
+   method changes, look for the old version in every deck (`grep -rn --include=content.tex`), not only on one slide.
 
 ## Layout
 - `decks.json` is the only place decks are declared; after editing it run `make sync`.
@@ -286,6 +304,7 @@ Built with the `scientific-multilevel-slides` skill. Load that skill before edit
 ## Commands
 - `make doctor` (first time, or when pdflatex fails), `make all`, `make check`,
   `make png DECK=<id>` then open `png/<id>/_sheet.png` before showing slides to the user.
+- `make margins` (free margins of every slide), `make fill SLIDE=<label>` (the slide fills its width).
 
 ## Done means
 `make check` passes, the edited slides were looked at as PNG, `tracking/02_progress.md` updated.
@@ -306,8 +325,9 @@ def copy_tooling(skill_root, out):
         shutil.copy2(os.path.join(skill_root, "scripts", sc), dst)
         st = os.stat(dst)
         os.chmod(dst, st.st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    shutil.copytree(os.path.join(skill_root, "resources", "viewer"), os.path.join(scripts_dst, "viewer"), dirs_exist_ok=True)
     gi = os.path.join(out, ".gitignore")
-    wanted = ["build/", "pdf/", "web/", "png/", ".toolchain.mk", "*.aux", "*.log", "*.nav", "*.out", "*.snm", "*.toc"]
+    wanted = ["__pycache__/", "build/", "pdf/", "web/", "png/", ".toolchain.mk", "*.aux", "*.log", "*.nav", "*.out", "*.snm", "*.toc"]
     have = open(gi).read().split() if os.path.exists(gi) else []
     with open(gi, "a", encoding="utf-8") as f:
         for w in wanted:
@@ -440,6 +460,8 @@ make sync         # After editing decks.json: registry, decks.mk, wrappers, main
 make all          # Standalone PDFs + bundle main.pdf + make check + web/
 make check        # Links + deck tree (reachable, returning) + charter lint
 make png DECK=id  # png/<id>/p-NN.png + png/<id>/_sheet.png for visual review
+make margins      # Free margins of every slide, in cm
+make fill SLIDE=l # Enlarge the two columns of a slide until it fills its width
 make pages        # make all + update local orphan gh-pages branch
 git push origin main gh-pages   # Publish sources + 1-link GitHub Pages viewer
 ```
@@ -564,7 +586,7 @@ Project-specific departures from the charter, if any, are recorded in `tracking/
 ## 3. Verified LaTeX / TikZ Guardrails
 - Never embed `\\alt<...>` inside TikZ key options (`opacity=`, `draw=`, `line width=`); define plain macros (`\\only<k>{\\def\\opA{...}}`) at the top of the frame.
 - Place `anchor=north west` **after** `below=... of NODE.south west` when chaining nodes vertically.
-- Place `\\linkBox{deck}{label}{node}` **outside** scaled TikZ scopes so PDF link rectangles match exact page coordinates.
+- Place `\\linkBox{deck}{label}{node}` **outside** scaled TikZ scopes (`scale=` or `zoom=`) so PDF link rectangles match exact page coordinates.
 - Wrap multi-line TikZ title nodes in `\\raggedright` to prevent `Underfull \\hbox` warnings.
 """
 

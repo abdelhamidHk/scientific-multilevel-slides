@@ -52,7 +52,7 @@ def lint_source(deck, path, is_companion, out):
     for m in re.finditer(r"\\begin\{(scope|tikzpicture)\}(\[[^\]]*\])?|\\end\{(scope|tikzpicture)\}|\\linkBox\b", src):
         tok = m.group(0)
         if tok.startswith("\\begin"):
-            stack.append(bool(re.search(r"\bscale\s*=", m.group(2) or "")))
+            stack.append(bool(re.search(r"\b(?:scale|zoom)\s*=", m.group(2) or "")))
         elif tok.startswith("\\end"):
             if stack:
                 stack.pop()

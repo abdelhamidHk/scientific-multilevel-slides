@@ -19,12 +19,17 @@ Each rule says how it is checked: **[lint]** = `make check` fails or warns,
   subtitle, short red + grey accent rule, author, date; a vector schematic of the
   problem on the right.
 - **Footer**: thin rule + tiny italic numbered citations bottom-left
-  (`\slideCite{1: Author et al., Journal (Year)}`); bold serif slide number bottom-right.
+  (`\slideCite{1: Author et al., Journal (Year)}`), both starting at the page edge; bold
+  serif slide number in the bottom-right corner.
+- **Width** **[`make margins`]**: the body fills the slide, with the same side margins on
+  every slide (0.55 cm). Enlarge the figure before adding anything; `make fill
+  SLIDE=<label>` does it. No empty half, no text shrunk in a corner.
 - **No navigation chrome on slides** **[lint]**: no "Level 0 / Level 1" text, no
   coloured pills, no text buttons. Drill-down = click on the block itself
   (`\linkBox`), signalled by a 1.5 mm grey `↗` (`\cornerJump`). Return = the small
   `↩` beside the slide number (`\returnLink`), plus Esc / Backspace / browser Back
-  in the web viewer.
+  in the web viewer. The viewer follows the same charter: white, ink, one red; its bar
+  shows only when the pointer is near the bottom; Contents (`M`) fits on one screen.
 
 ---
 
@@ -41,6 +46,9 @@ Each rule says how it is checked: **[lint]** = `make check` fails or warns,
   (the slide number stays constant across them).
 - Dim inactive elements to `opacity=0.22`; show one active element at full contrast,
   framed in `FocusRed` or pointed at by a red arrow.
+- A slide that explains something: 2 to 4 numbered steps, **one idea per step**, a figure
+  beside them that shows the same step (`patterns_cookbook.md` § 0). Only the result of the
+  slide is framed.
 - Overlay values go through per-overlay macros, never `\alt<>` inside TikZ options
   **[lint]** (`patterns_cookbook.md` § 1).
 
@@ -48,6 +56,10 @@ Each rule says how it is checked: **[lint]** = `make check` fails or warns,
 - Group governing equations by sub-problem; draw curved arrows from each group to its
   solver block; show the outer loop carrying the state, with **only the variables
   updated at that stage in red**; show block-matrix structure rather than bullets.
+
+- Figures are true, not decorative: exact geometry (a normal is perpendicular, a point
+  said to be on a line is on it), every arrow and symbol defined on the slide or its
+  parent, one figure per slide.
 
 ### Rule 4 — Colour restraint (≈90 % black and grey + one focus red) **[lint: named colours]**
 - Base: white canvas, black text and equations, greys `black!8`–`black!28` for grids,
@@ -88,4 +100,6 @@ Each rule says how it is checked: **[lint]** = `make check` fails or warns,
 | No Overfull box, unique labels, no `\alt<>` in TikZ options, no `\linkBox` in a scaled scope, no "Level N" text | `make check` (errors) |
 | Every link resolves, every companion deck reachable and returning | `make check` |
 | Word budget, named colours, code-like text, missing `\returnLink` | `make check` (warnings: fix or justify) |
+| Unused width | `make margins`, `make fill SLIDE=<label>` |
+| Facts still true (method, equation, parameter changed since?) | compare with the source; search every deck for the old version |
 | Overlaps, wraps, margins, spotlight reads, notation | `make png DECK=<id>`, look at `png/<id>/_sheet.png`, then the suspect pages |

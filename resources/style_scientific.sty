@@ -8,7 +8,7 @@
 %   - Strict ISO serif math (\usefonttheme[onlymath]{serif}) + semantic palette
 % ============================================================================
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{style_scientific}[2026/12/21 Single White Bar multi-level scientific theme]
+\ProvidesPackage{style_scientific}[2026/12/22 Single White Bar multi-level scientific theme]
 
 % --- Encoding & typography ---
 \RequirePackage[utf8]{inputenc}
@@ -141,7 +141,7 @@
     % Discreet clickable return icon beside bottom-right slide number (companion decks only)
     \ifx\insertframesubtitle\@empty\else
       \node[anchor=south east, inner sep=0pt]
-        at ([xshift=-1.04cm, yshift=0.14cm]current page.south east) {\insertframesubtitle};
+        at ([xshift=-0.68cm, yshift=0.14cm]current page.south east) {\insertframesubtitle};
     \fi
   \end{tikzpicture}%
   \vspace{0.82cm}%
@@ -151,10 +151,10 @@
 \setbeamertemplate{footline}{%
   \begin{tikzpicture}[remember picture, overlay]
     \draw[black!50, line width=0.45pt]
-      ([xshift=0.55cm, yshift=0.40cm]current page.south west) --
+      ([yshift=0.40cm]current page.south west) --
       ([xshift=7.80cm, yshift=0.40cm]current page.south west);
     \node[anchor=south east, inner sep=0pt]
-      at ([xshift=-0.50cm, yshift=0.12cm]current page.south east)
+      at ([xshift=-0.14cm, yshift=0.12cm]current page.south east)
       {\normalsize\rmfamily\bfseries\color{black!92}\insertframenumber};
   \end{tikzpicture}%
   \vspace{0.42cm}%
@@ -164,7 +164,7 @@
 \newcommand{\slideCite}[1]{%
   \begin{tikzpicture}[remember picture, overlay]
     \node[anchor=north west, inner sep=0pt, font=\tiny\itshape, text=black!76]
-      at ([xshift=0.55cm, yshift=0.36cm]current page.south west) {#1};
+      at ([xshift=0.14cm, yshift=0.34cm]current page.south west) {#1};
   \end{tikzpicture}%
 }
 
@@ -204,6 +204,48 @@
   }%
 }
 \newcommand{\returnLink}[2]{\deckLink{#1}{#2}{\returnIcon}}
+
+% --- Step layout: figure on one side, 2 to 4 short steps on the other, one lit at a time ---
+%   \begin{frame}[label=..]{Title}
+%     \spotlights{A,B,C}                              one overlay per step, in this order
+%     \begin{tikzpicture}[remember picture, overlay]
+%       \begin{scope}[shift={($(current page.west)+(0.6cm, 0cm)$)}]   figure
+%         \begin{scope}[opacity=\stepOp{A}] ... \end{scope}
+%       \end{scope}
+%       \begin{scope}[shift={($(current page.west)+(7.8cm, 0cm)$)}]   text
+%         \stepText{A}{(0,3.10)}{7.5cm}{1. Title of the step}{equation or a few words}
+%         \stepBox{C}{RESULT}{(0,-1.3)}{$...$}        the only framed equation of the slide
+%       \end{scope}
+%       \cornerJump{RESULT} \linkBox{deck}{label}{RESULT}
+%     \end{tikzpicture}
+%   \end{frame}
+% \spotlight{B} lights one step by hand. \stepOp{B} is the opacity of step B, \stepCol{B} its colour.
+% Without \spotlight everything is lit. `scripts/fill_width.py` then sets position and zoom.
+\newcommand{\spotDim}{0.22}
+\newcommand{\sci@focus}{}
+\newcommand{\spotlight}[1]{\def\sci@focus{#1}}
+\newcommand{\stepOp}[1]{\ifx\sci@focus\@empty1\else\ifnum\pdfstrcmp{#1}{\sci@focus}=0 1\else\spotDim\fi\fi}
+\newcommand{\stepCol}[1]{\ifx\sci@focus\@empty black!90\else\ifnum\pdfstrcmp{#1}{\sci@focus}=0 FocusRed\else black!90\fi\fi}
+\newcounter{sci@step}
+\newcommand{\spotlights}[1]{%
+  \setcounter{sci@step}{0}%
+  \@for\sci@s:=#1\do{%
+    \stepcounter{sci@step}%
+    \edef\sci@do{\noexpand\only<\arabic{sci@step}>{\noexpand\spotlight{\sci@s}}}\sci@do}%
+}
+\newcommand{\stepText}[5]{% #1=step, #2=(x,y), #3=width, #4=title, #5=body
+  \node[anchor=north west, inner sep=0pt, opacity=\stepOp{#1}, text width=#3, align=left] at #2 {%
+    {\small\rmfamily\bfseries\color{\stepCol{#1}}#4\par}\vspace{6pt}#5\par};%
+}
+\newcommand{\stepBox}[4]{% #1=step, #2=node name, #3=(x,y), #4=math
+  \node[anchor=north west, opacity=\stepOp{#1}, draw=\stepCol{#1}, line width=1.0pt, fill=white,
+        inner xsep=9pt, inner ysep=6pt] (#2) at #3 {#4};%
+}
+% zoom=1.2 on a scope enlarges the drawing AND its labels (scale= alone leaves the labels small)
+\newcommand{\zoomFactor}{1}
+\tikzset{zoom/.code={\def\zoomFactor{#1}\tikzset{scale=#1, nodes={scale=#1}}}}
+% \hotZone{NAME}{(x1,y1)}{(x2,y2)}: invisible rectangle around several elements, to use with \linkBox
+\newcommand{\hotZone}[3]{\node[fit={#2 #3}, inner sep=0pt, scale={1/\zoomFactor}] (#1) {};}
 
 % --- Standalone Title Slide Body ---
 % Main deck:      \mainTitleBody{<optional right-side TikZ artwork>}

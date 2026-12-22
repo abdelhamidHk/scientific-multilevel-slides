@@ -16,15 +16,16 @@ Present a clean, uncluttered conference talk at **Level 0**, and whenever an aud
 - **Modular multi-folder Beamer architecture**: each level compiles as a fast standalone PDF (`00_overview/`, `01_<topic>/`, `01_<topic>/02_<subtopic>/`) driven by a single `decks.json` manifest — never a slow 200-slide monolith.
 - **Native PDF + Web SVG + Single-File Offline HTML**:
   - Cross-PDF `/GoToR` links verified 100% automatically via `mutool` (`scripts/check_links.py`).
-  - Interactive vector-SVG web viewer (`web/index.html`) ready for **1-link GitHub Pages** hosting (`make pages`).
+  - Interactive vector-SVG web viewer (`web/index.html`) ready for **1-link GitHub Pages** hosting (`make pages`): white, no permanent buttons, and a one-screen **Contents** page (`M`) showing the tree of slides with previews and a word search.
   - Self-contained **single-file offline viewer** (`web/presentations.html`) using native browser gzip decompression — email one HTML file, zero server, works in Firefox / Chrome / Safari.
 - **Locked Publication-Grade Visual Standard (Single White Bar layout + 6 Rules)**:
   1. **Radical conciseness** ($\le 30\text{--}40$ words/slide, large *serif* equations, zero prose cards).
-  2. **Progressive spotlight** (1 fixed equation/figure anchor, inactive context dimmed, 1 red focus per step).
+  2. **Progressive spotlight** (2 to 4 short steps beside one figure, 1 fixed equation/figure anchor, inactive context dimmed, 1 red focus per step).
   3. **Visual coupling flows** (grouped equations $\to$ curved arrows $\to$ solver blocks $\to$ state loop with updated variables in red + block matrix).
   4. **Strict color restraint** (90% black & neutral gray + single focus red `#C81818`; blue/orange reserved solely for two-solver coupling diagrams).
   5. **Minimal unified notation** (scalars always italic and never bold; vectors upright bold `\mathbf{...}` as house convention, recorded per project).
   6. **100% scientific English & literature-only terminology** (zero source-code variable names or internal flags).
+- **Slides that fill their width**: `make margins` measures the unused space of every slide; `make fill SLIDE=<label>` enlarges the figure and the text until the side margins are equal.
 - **Zero-config or custom institutional logos**: clean *Single White Bar* header works with `0`, `1`, `2`, or more custom PNG logos configured in `decks.json`.
 - **Built-in session tracking (`tracking/`)**: every scaffolded project includes structured Markdown sheets (`00_RESUME.md`, `01_scoping.md`, `02_progress.md`, `03_decisions.md`, `04_storyboard.md`) plus `AGENTS.md` / `CLAUDE.md` to lock notation, track slide-by-slide progress, record design decisions, and cleanly resume after clearing an AI session.
 
@@ -43,6 +44,7 @@ scientific-multilevel-slides/
 │   └── patterns_cookbook.md        # Beamer/TikZ patterns: spotlight, hotspots, figure regions, errors
 ├── resources/
 │   ├── style_scientific.sty        # Beamer theme driven by decks.json
+│   ├── viewer/                     # Web viewer page and its fonts (SIL Open Font License)
 │   └── Makefile                    # Build pipeline copied into each project
 ├── examples/
 │   └── sample_decks.json           # Example 3-level manifest with custom logos
@@ -56,6 +58,7 @@ scientific-multilevel-slides/
     ├── check_links.py              # GoToR / GoTo destinations + deck tree (reachable, returning)
     ├── lint_deck.py                # Charter lint: boxes, words, colours, labels, TikZ traps
     ├── render_png.py               # PNG per slide + contact sheet for visual review
+    ├── fill_width.py               # Free margins; rescales the two columns of a slide to fill it
     ├── build_web.py                # web/index.html + offline presentations.html
     └── update_gh_pages.sh          # Publishes web/ to orphan gh-pages branch
 ```
@@ -71,6 +74,7 @@ Install standard TeX Live, MuPDF (`mutool`), Poppler (`pdftocairo`, `pdftoppm`),
   sudo apt install texlive-latex-base texlive-latex-recommended texlive-latex-extra \
                    texlive-pictures texlive-fonts-recommended mupdf-tools poppler-utils python3 make
   ```
+  Contact sheets and `make fill` also need `pip install pillow numpy`.
 - **macOS (Homebrew)**:
   ```bash
   brew install --cask mactex-no-gui
@@ -165,6 +169,7 @@ Edit `decks.json` to define your presentation metadata, optional logos, and arbi
   "date": "December 2026",
   "short_title": "Short Browser Title",
   "download_filename": "my_presentations.html",
+  "lang": "en",
   "logos": {
     "left_banner": ["common/logos/lab.png", "common/logos/agency.png"],
     "left_title": ["common/logos/lab_full.png", "common/logos/agency.png"],
@@ -233,8 +238,11 @@ This automatically:
 3. Runs `make check`: every `/GoToR` and `/GoTo` destination, the deck tree (each companion deck reachable from its parent and linking back), and the charter lint (Overfull boxes, word budget, colours, code-like text, TikZ traps).
 4. Generates `web/index.html` (folder vector SVGs) and `web/presentations.html` (1-file offline viewer).
 
+Decks are independent: `make -j4 all` compiles them in parallel.
+
 For visual review, `make png DECK=<id>` writes one PNG per slide and a contact sheet
-`png/<id>/_sheet.png`.
+`png/<id>/_sheet.png`. `make margins` lists the free margins of every slide and `make fill
+SLIDE=<label>` makes a two-column slide fill its width.
 
 ### 4. Track Progress Across Sessions (`tracking/`)
 
@@ -263,11 +271,13 @@ Each scaffolded repository includes a `tracking/` folder so you can clear your A
 | Click any block (`↗`) | Drill down directly into the linked companion presentation |
 | `Esc` / `Backspace` / `↩` / `← Back` / browser Back | Return to the exact previous slide in navigation history |
 | Swipe left / right | Next / previous slide on a tablet or phone |
-| `M` | Toggle the full multi-level presentation map sidebar |
+| `M` | Contents: every main slide with the slides it opens; type a word to find a slide, `↑` `↓` to choose, `Enter` to open |
+| Pointer near the bottom | Show the bar (contents, return, previous, next, full screen) |
 | `F` | Toggle fullscreen mode |
 
 ---
 
 ## License
 
-Released under the [MIT License](./LICENSE).
+Released under the [MIT License](./LICENSE). The two fonts in `resources/viewer/` are subsets of
+the Computer Modern Unicode fonts, under the [SIL Open Font License](./resources/viewer/FONT-LICENSE.txt).

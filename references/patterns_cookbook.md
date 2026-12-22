@@ -3,6 +3,7 @@
 Copy-paste patterns that implement the charter with no layout shift, exact PDF
 hotspots and clean SVG export. All of them compile with the bundled theme.
 
+0. Step layout: figure beside 2 to 4 short steps (default)
 1. Progressive spotlight without layout shift
 2. Click-on-problem hotspots (`\linkBox` + `\cornerJump`)
 3. Return icon on companion decks (`\returnLink`)
@@ -14,7 +15,56 @@ hotspots and clean SVG export. All of them compile with the bundled theme.
 
 ---
 
+## 0. Step Layout: Figure Beside 2 to 4 Short Steps (Default)
+
+One idea per step, written large; the figure lights the same step; only the result is
+framed. `\spotlights{A,B,C}` creates one overlay per step, in that order.
+
+```latex
+\begin{frame}[label=s1_flux]{Flux Between Two Cells}
+                            {\returnLink{overview}{s0_method}}
+  \spotlights{A,B}
+  \begin{tikzpicture}[remember picture, overlay]
+    \begin{scope}[shift={($(current page.west)+(0.60cm, -1.00cm)$)}]      % figure
+      \draw[black!85, line width=1pt] (0,0) rectangle (5.6,2.8) (2.8,0) -- (2.8,2.8);
+      \begin{scope}[opacity=\stepOp{A}]
+        \fill (1.4,1.4) circle (2.5pt) node[above=2pt] {$\phi_a$};
+        \fill (4.2,1.4) circle (2.5pt) node[above=2pt] {$\phi_b$};
+      \end{scope}
+      \draw[-{Stealth[length=6pt]}, FocusRed, line width=1.4pt, opacity=\stepOp{B}]
+        (2.1,0.7) -- (3.5,0.7) node[right=1pt] {$F$};
+    \end{scope}
+    \begin{scope}[shift={($(current page.west)+(7.60cm, 0.00cm)$)}]       % steps
+      \stepText{A}{(0,2.60)}{7.4cm}{1. One value per cell}{%
+        {\small $\phi_a$, $\phi_b$: averages over each cell}}
+      \stepText{B}{(0,0.60)}{7.4cm}{2. Flux through the common face}{}
+      \stepBox{B}{FLUX}{(0,0.05)}{$\displaystyle F = \lambda A\,\frac{\phi_a-\phi_b}{\Delta x}$}
+    \end{scope}
+    \cornerJump{FLUX}
+    \linkBox{derivation}{s2_flux}{FLUX}                                    % outside the scopes
+  \end{tikzpicture}
+\end{frame}
+```
+
+| Macro | Role |
+|---|---|
+| `\spotlights{A,B,C}` / `\spotlight{B}` | one overlay per step / light one step by hand |
+| `\stepOp{B}`, `\stepCol{B}` | opacity and colour of step B, for the figure |
+| `\stepText{B}{(x,y)}{width}{title}{body}` | title and content of a step |
+| `\stepBox{B}{NODE}{(x,y)}{math}` | the framed result; `NODE` can be a hotspot |
+| `\hotZone{NODE}{(x1,y1)}{(x2,y2)}` | invisible rectangle around several elements, for `\linkBox` |
+| `zoom=1.2` on a scope | enlarges the drawing and its labels (`scale=` leaves the labels small) |
+
+Place the two columns roughly, then run `make fill SLIDE=s1_flux`: it measures what is
+printed and sets the positions and `zoom=` so that both columns fill the slide. Comments
+inside the frame: `% fill_width: skip`, or `% fill_width: top=1.75` when an equation spans
+the full width above y = 1.75 cm. Run it again after a change of content.
+
+---
+
 ## 1. Progressive Spotlight Without Layout Shift
+
+For a slide that is not in steps (one block kept, one block lit).
 
 **Never** put `\alt<2>{...}{...}` directly inside TikZ key values (`opacity=`,
 `draw=`, `line width=`), because PGF cannot expand `\alt`. Instead, define plain
@@ -64,7 +114,7 @@ shifts the box left.
 with an invisible link: a `/GoToR` link in a standalone deck, an internal link in the
 bundle `main.pdf`.
 
-- Call `\linkBox` **outside** any `scale=` scope, right before `\end{tikzpicture}`, so
+- Call `\linkBox` **outside** any `scale=` or `zoom=` scope, right before `\end{tikzpicture}`, so
   the rectangle is in page units (`make check` flags a `\linkBox` inside a scaled
   scope).
 - Wrap overlay-specific hotspots in `\only<k>{...}` so dimmed boxes are not clickable.

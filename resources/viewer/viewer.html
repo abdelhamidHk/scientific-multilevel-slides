@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="__LANG__">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__PAGE_TITLE__</title>
+<style>
+  /* Same charter as the slides: white, ink, one red; Computer Modern (fonts: FONT-LICENSE.txt). */
+  @font-face { font-family: "Slides Serif"; src: url(data:font/woff2;base64,__FONT_SERIF__) format("woff2"); }
+  @font-face { font-family: "Slides Sans"; src: url(data:font/woff2;base64,__FONT_SANS__) format("woff2"); }
+  :root { --ink: #1a1a1a; --grey: #6e6e6e; --line: #dadada; --hover: #f1f1f1; --red: #c81818; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #fff; color: var(--ink);
+    font-family: "Slides Sans", "Latin Modern Sans", sans-serif; user-select: none; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  button:focus-visible, a:focus-visible { outline: 2px solid var(--red); outline-offset: 1px; }
+
+  #stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  #slide-wrap { position: relative; width: min(100vw, calc(100vh * 16 / 9)); height: min(100vh, calc(100vw * 9 / 16)); overflow: hidden; }
+  #slide-img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+  #hotspots { position: absolute; inset: 0; }
+  .hotspot { position: absolute; display: block; border-radius: 2px; transition: box-shadow .12s ease; }
+  .hotspot:hover { box-shadow: 0 0 0 1.5px rgba(200, 24, 24, .5); }
+
+  /* Bar: only when the pointer comes near the bottom of the window */
+  #bar { position: fixed; left: 50%; bottom: 7px; transform: translate(-50%, 8px); display: flex; align-items: center;
+    height: 38px; padding: 0 5px; background: #fff; border: 1px solid var(--line); border-radius: 6px;
+    font-size: 15px; white-space: nowrap; opacity: 0; visibility: hidden; transition: opacity .18s ease, transform .18s ease, visibility .18s; z-index: 10; }
+  #bar.on, #bar:focus-within { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+  #bar button { display: flex; align-items: center; justify-content: center; height: 28px; min-width: 30px; border-radius: 4px; }
+  #bar button:hover { background: var(--hover); }
+  #bar button:disabled { opacity: .25; background: none; cursor: default; }
+  #bar .sep { width: 1px; height: 18px; background: var(--line); margin: 0 5px; }
+  #btn-contents { gap: 9px; padding: 0 10px 0 8px; }
+  #counter { min-width: 58px; text-align: center; color: var(--grey); font-variant-numeric: tabular-nums; }
+  svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; display: block; }
+
+  /* Contents: one column per main slide, below it the slides it opens; hovering a title shows it on top */
+  #contents { position: fixed; inset: 0; background: #fff; overflow-y: auto; z-index: 20; display: none; }
+  #contents.on { display: block; }
+  #contents .in { max-width: 1480px; min-height: 100%; margin: 0 auto; padding: 22px 36px 16px; display: flex; flex-direction: column; }
+  #contents header { display: flex; align-items: center; gap: 28px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+  h1 { font-family: "Slides Serif", "Latin Modern Roman", serif; font-weight: normal; font-size: 25px; }
+  #find { flex: 0 1 330px; height: 34px; padding: 0 2px; font: inherit; font-size: 16px; color: var(--ink); background: none; border: 0; border-bottom: 1px solid var(--grey); border-radius: 0; outline: 0; }
+  #find:focus { border-bottom-color: var(--red); }
+  #find::placeholder { color: var(--grey); opacity: 1; }
+  #none { font-size: 15px; color: var(--grey); }
+  #btn-close { margin-left: auto; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border-radius: 4px; }
+  #btn-close:hover { background: var(--hover); }
+  #cols { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(255px, 1fr)); gap: 22px 30px; align-items: start; margin-top: 20px; }
+  .it { display: block; width: 100%; text-align: left; font-size: 15px; line-height: 1.25; padding: 4px 6px; margin-left: -6px; border-radius: 3px; }
+  .it:hover, .it.sel { background: var(--hover); }
+  .it sub, .it sup, .head sub, .head sup { font-size: .7em; line-height: 0; }
+  .it.cur { color: var(--red); }
+  .it.off, .head.off .t { opacity: .22; }
+  .kids { list-style: none; }
+  .kids .kids { margin: 0 0 4px 3px; padding-left: 13px; border-left: 1px solid var(--line); }
+  .head { display: block; width: 100%; text-align: left; margin-bottom: 8px; }
+  .head .f { display: block; position: relative; width: 100%; padding-top: 56.25%; border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
+  .head:hover .f, .head.sel .f { border-color: var(--ink); }
+  .head img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+  .head .t { display: block; margin-top: 9px; font-family: "Slides Serif", "Latin Modern Roman", serif; font-size: 17px; line-height: 1.25; min-height: 2.5em; }
+  .head.cur .f { border-color: var(--red); } .head.cur .t { color: var(--red); }
+  #contents footer { margin-top: 18px; padding-top: 11px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 4px 26px; font-size: 13.5px; color: var(--grey); }
+  #contents footer a { color: var(--ink); text-underline-offset: 3px; }
+  #dl { margin-left: auto; }
+  @media (max-width: 700px) { #contents .in { padding: 16px 18px; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div id="stage"><div id="slide-wrap"><img id="slide-img" alt=""><div id="hotspots"></div></div></div>
+
+<nav id="bar" aria-label="Slides">
+  <button id="btn-contents" title="Contents (M)"><svg class="i" viewBox="0 0 16 16"><path d="M2 2.5h5v4H2zM9 2.5h5v4H9zM2 9.5h5v4H2zM9 9.5h5v4H9z"/></svg><span id="deck-name"></span></button>
+  <span class="sep"></span>
+  <button id="btn-back" title="Return (Esc)" aria-label="Return"><svg class="i" viewBox="0 0 16 16"><path d="M6 3 2.5 6.5 6 10M2.5 6.5h7.2a3.4 3.4 0 0 1 0 6.8H7"/></svg></button>
+  <button id="btn-prev" title="Previous" aria-label="Previous"><svg class="i" viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></svg></button>
+  <span id="counter"></span>
+  <button id="btn-next" title="Next" aria-label="Next"><svg class="i" viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></svg></button>
+  <span class="sep"></span>
+  <button id="btn-fs" title="Full screen (F)" aria-label="Full screen"><svg class="i" viewBox="0 0 16 16"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg></button>
+</nav>
+
+<div id="contents" role="dialog" aria-label="Contents"><div class="in">
+  <header><h1>Contents</h1><input id="find" type="text" placeholder="Find a word" aria-label="Find a word" autocomplete="off" spellcheck="false"><span id="none" hidden>No slide with this word</span>
+    <button id="btn-close" title="Close (Esc)" aria-label="Close"><svg class="i" viewBox="0 0 16 16"><path d="m3 3 10 10M13 3 3 13"/></svg></button></header>
+  <div id="cols"></div>
+  <footer><a id="to-title" href="#">Title slide</a><span>&uarr; &darr; choose</span><span>Enter open</span><span>Esc close</span><a id="dl" href="presentations.html" download="__DL_NAME__" hidden>Offline copy (one file)</a></footer>
+</div></div>
+
+<script>
+const DATA = __DATA_JSON__;
+const $ = id => document.getElementById(id);
+const img = $('slide-img'), hotspots = $('hotspots'), bar = $('bar'), contents = $('contents');
+let curDeck = DATA.order[0], curPage = 1, renderSeq = 0;
+const backStack = [];
+if (DATA.downloadable) $('dl').hidden = false;
+
+// Offline file: slides are embedded compressed and unpacked when needed
+const urls = new Map();
+async function slideUrl(slide) {
+  if (slide.svg) return slide.svg;
+  if (urls.has(slide.key)) return urls.get(slide.key);
+  const bytes = Uint8Array.from(atob(slide.gz), c => c.charCodeAt(0));
+  const buf = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  const url = URL.createObjectURL(new Blob([buf], { type: 'image/svg+xml' }));
+  urls.set(slide.key, url);
+  return url;
+}
+
+// Title of the slide a page belongs to (a slide spans several pages, one per step)
+function frameOf(deck, page) {
+  let f = deck.frames[0];
+  for (const g of deck.frames) if (g.page <= page) f = g;
+  return f;
+}
+
+async function show(deckId, pageNum, push = true, updateHash = true) {
+  const deck = DATA.decks[deckId];
+  if (!deck) return;
+  const p = Math.max(1, Math.min(deck.pages.length, pageNum));
+  if (push && (deckId !== curDeck || p !== curPage)) backStack.push({ deck: curDeck, page: curPage });
+  curDeck = deckId; curPage = p;
+  const seq = ++renderSeq, slide = deck.pages[p - 1], url = await slideUrl(slide);
+  if (seq !== renderSeq) return;
+  img.src = url;
+  img.alt = frameOf(deck, p).text;
+  $('deck-name').textContent = deck.title;
+  $('counter').textContent = `${p} / ${deck.pages.length}`;
+  document.title = `${frameOf(deck, p).text} | ${deck.title}`;
+  $('btn-back').disabled = !backStack.length;
+  $('btn-prev').disabled = p <= 1;
+  $('btn-next').disabled = p >= deck.pages.length;
+  hotspots.replaceChildren(...slide.links.map(lk => {
+    const a = document.createElement('a');
+    a.className = 'hotspot';
+    Object.assign(a.style, { left: lk.l + '%', top: lk.t + '%', width: lk.w + '%', height: lk.h + '%' });
+    a.title = frameOf(DATA.decks[lk.deck], lk.page).text;
+    a.href = `#${lk.deck}/${lk.page}`;
+    a.addEventListener('click', ev => { ev.preventDefault(); show(lk.deck, lk.page); });
+    return a;
+  }));
+  for (const q of [p, p - 2]) if (deck.pages[q]) slideUrl(deck.pages[q]).then(u => { new Image().src = u; });
+  if (updateHash) {
+    const jump = push && location.hash !== `#${deckId}/${p}`;
+    history[jump ? 'pushState' : 'replaceState']({ depth: backStack.length }, '', `#${deckId}/${p}`);
+  }
+}
+function goBack() { const b = backStack.pop(); if (b) show(b.deck, b.page, false); }
+const step = d => show(curDeck, curPage + d, false);
+
+// Contents
+const items = [];   // every entry, in reading order
+const fold = s => s.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '');   // accents do not matter in the search
+let sel = -1;
+const thumb = (im, n) => { im.want = n; slideUrl(DATA.decks[n.deck].pages[n.page - 1]).then(u => { if (im.want === n) im.src = u; }); };
+function entry(n, el, im) {
+  el.dataset.at = `${n.deck}/${n.page}`;
+  el.addEventListener('click', () => { closeContents(); show(n.deck, n.page); });
+  el.addEventListener('pointerenter', () => thumb(im, n));
+  items.push({ n, el, im, title: fold(n.text), words: n.words });
+  return el;
+}
+function kidsList(n, im) {
+  const ul = document.createElement('ul');
+  ul.className = 'kids';
+  for (const k of n.kids) {
+    const li = document.createElement('li'), b = document.createElement('button');
+    b.className = 'it'; b.innerHTML = k.html;
+    li.append(entry(k, b, im));
+    if (k.kids.length) li.append(kidsList(k, im));
+    ul.append(li);
+  }
+  return ul;
+}
+$('cols').style.maxWidth = DATA.tree.length * 440 + 'px';   // few main slides: no giant thumbnails
+for (const n of DATA.tree) {
+  const col = document.createElement('div'), h = document.createElement('button');
+  const f = document.createElement('span'), im = document.createElement('img'), t = document.createElement('span');
+  h.className = 'head'; f.className = 'f'; t.className = 't'; im.alt = ''; t.innerHTML = n.html;
+  f.append(im); h.append(f, t);
+  col.append(entry(n, h, im), kidsList(n, im));
+  col.addEventListener('pointerleave', () => thumb(im, n));
+  col.reset = () => thumb(im, n);
+  $('cols').append(col);
+}
+function choose(i) {
+  if (sel >= 0) items[sel].el.classList.remove('sel');
+  sel = i;
+  if (i < 0) return;
+  items[i].el.classList.add('sel');
+  items[i].el.scrollIntoView({ block: 'nearest' });
+  thumb(items[i].im, items[i].n);
+}
+function find() {   // slides with the words stay lit, the others are dimmed; a word of the title comes first
+  const q = fold($('find').value).trim().split(/\s+/).filter(Boolean);
+  for (const c of $('cols').children) c.reset();
+  let best = -1, bestInTitle = false;
+  items.forEach((it, i) => {
+    const inTitle = q.every(w => it.title.includes(w)), hit = inTitle || q.every(w => it.title.includes(w) || it.words.includes(w));
+    it.hit = hit; it.el.classList.toggle('off', !hit);
+    if (hit && (best < 0 || (inTitle && !bestInTitle))) { best = i; bestInTitle = inTitle; }
+  });
+  $('none').hidden = best >= 0;
+  choose(q.length ? best : -1);
+}
+function move(d) {
+  const hits = items.map((it, i) => it.hit ? i : -1).filter(i => i >= 0);
+  if (!hits.length) return;
+  const at = hits.indexOf(sel);
+  choose(hits[at < 0 ? (d > 0 ? 0 : hits.length - 1) : (at + d + hits.length) % hits.length]);
+}
+function openContents() {
+  const at = `${curDeck}/${frameOf(DATA.decks[curDeck], curPage).page}`;
+  $('find').value = ''; contents.classList.add('on'); find();
+  for (const it of items) { const c = it.el.dataset.at === at; it.el.classList.toggle('cur', c); if (c) { thumb(it.im, it.n); it.el.scrollIntoView({ block: 'nearest' }); } }
+  $('find').focus({ preventScroll: true });
+}
+function closeContents() { contents.classList.remove('on'); $('find').blur(); }
+const isOpen = () => contents.classList.contains('on');
+$('find').addEventListener('input', find);
+$('to-title').addEventListener('click', e => { e.preventDefault(); closeContents(); show(DATA.order[0], 1); });
+
+$('btn-contents').addEventListener('click', openContents);
+$('btn-close').addEventListener('click', closeContents);
+$('btn-back').addEventListener('click', goBack);
+$('btn-prev').addEventListener('click', () => step(-1));
+$('btn-next').addEventListener('click', () => step(1));
+$('btn-fs').addEventListener('click', () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.());
+
+document.addEventListener('keydown', e => {
+  const k = e.key;
+  if (isOpen()) {   // letters go to the search field
+    if (k === 'Escape') { e.preventDefault(); if ($('find').value) { $('find').value = ''; find(); } else closeContents(); }
+    else if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); move(k === 'ArrowDown' ? 1 : -1); }
+    else if (k === 'Enter' && sel >= 0 && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'A') { e.preventDefault(); items[sel].el.click(); }
+    return;
+  }
+  if (e.ctrlKey || e.metaKey) return;
+  if (k === 'm' || k === 'M') { e.preventDefault(); openContents(); return; }
+  if (k === 'f' || k === 'F') { e.preventDefault(); $('btn-fs').click(); return; }
+  if (k === 'Escape' || k === 'Backspace' || (e.altKey && k === 'ArrowLeft')) { e.preventDefault(); goBack(); }
+  else if (k === 'ArrowRight' || k === 'PageDown' || (k === ' ' && e.target.tagName !== 'BUTTON')) { e.preventDefault(); step(1); }
+  else if (k === 'ArrowLeft' || k === 'PageUp') { e.preventDefault(); step(-1); }
+  else if (k === 'Home') { e.preventDefault(); show(curDeck, 1, false); }
+  else if (k === 'End') { e.preventDefault(); show(curDeck, 1e9, false); }
+});
+
+let timer;
+function wake(ms) { bar.classList.add('on'); clearTimeout(timer); timer = setTimeout(() => { if (!bar.matches(':hover')) bar.classList.remove('on'); }, ms); }
+document.addEventListener('pointermove', e => { if (e.clientY > innerHeight - 90) wake(1200); });
+document.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && e.clientY > innerHeight - 90) wake(4000); });
+bar.addEventListener('pointerleave', () => wake(500));
+wake(3000);   // shown once at the start, so that it is known to exist
+
+function fromHash() {   // a typed address, or the first page
+  const m = location.hash.match(/^#([a-z0-9_]+)\/(\d+)$/i);
+  if (m && DATA.decks[m[1]]) show(m[1], +m[2], false, false); else show(DATA.order[0], 1, false);
+}
+// Browser Back: the entry says how many jumps are still open; a typed address has no such state
+window.addEventListener('popstate', e => {
+  closeContents();
+  if (e.state) backStack.length = Math.min(backStack.length, e.state.depth);
+  fromHash();
+});
+
+// Tablet or phone: swipe to change slide
+let touchX = null;
+document.addEventListener('touchstart', e => { touchX = isOpen() ? null : e.changedTouches[0].clientX; }, { passive: true });
+document.addEventListener('touchend', e => {
+  if (touchX === null) return;
+  const dx = e.changedTouches[0].clientX - touchX; touchX = null;
+  if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1);
+}, { passive: true });
+
+fromHash();
+</script>
+</body>
+</html>
